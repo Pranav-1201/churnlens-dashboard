@@ -1,89 +1,86 @@
-import { ChartCard } from '@/components/DashboardCards';
-import { CheckCircle } from 'lucide-react';
+/**
+ * DataCleaning.tsx - the cleaning steps backend/churn_intel/data.py::clean_data performs,
+ * described from that function. Counts come from the pipeline results only.
+ *
+ * The page used to print counts that were true for one file ("11 blank values", row numbers
+ * 488, 753, 936, "21 to 20 columns") and said every blank became zero; the code zeroes only
+ * rows with tenure 0 and fills the rest with the column median (roadmap finding N4). The
+ * pipeline does not report how many values each step changed, so none are shown.
+ */
 
-const steps = [
+import { usePipelineResults } from "@/hooks/usePipelineResults";
+
+// Keep in step with clean_data(), in order.
+const STEPS = [
   {
-    title: "TotalCharges Conversion",
-    before: "object dtype, 11 blank values",
-    after: "float64, 0 missing values",
-    detail: "Converted TotalCharges from string to numeric. 11 blank strings found and handled.",
-    rows: [{ id: 488, tenure: 0, total: "" }, { id: 753, tenure: 0, total: "" }, { id: 936, tenure: 0, total: "" }],
+    title: "Required columns are checked",
+    detail: "tenure, MonthlyCharges, TotalCharges and Churn must be present. If one is missing the run stops with an error that names it.",
   },
   {
-    title: "Missing Value Imputation",
-    before: "11 missing TotalCharges",
-    after: "0 missing values",
-    detail: "tenure = 0 → TotalCharges = 0 (11 rows affected). New customers with no tenure have zero charges.",
+    title: "TotalCharges becomes a number",
+    detail: "Converted with pd.to_numeric(errors='coerce'), so blanks and other text turn into missing values.",
   },
   {
-    title: "Target Encoding",
-    before: 'Churn: "Yes" / "No" (string)',
-    after: "Churn: 1 / 0 (integer)",
-    detail: "Yes → 1, No → 0. Class counts: 5,174 (No) / 1,869 (Yes)",
+    title: "New customers get zero total charges",
+    detail: "Rows with tenure == 0 have TotalCharges set to 0: no time has passed, so nothing has been billed.",
   },
   {
-    title: "CustomerID Removal",
-    before: "21 columns",
-    after: "20 columns",
-    detail: "Dropped CustomerID — unique identifier with no predictive value.",
+    title: "Remaining missing TotalCharges use the median",
+    detail: "Any value still missing is filled with the median of the TotalCharges column.",
+  },
+  {
+    title: "The churn label becomes 1 or 0",
+    detail: "Yes becomes 1 and No becomes 0. Rows whose label is neither are dropped.",
+  },
+  {
+    title: "customerID is dropped",
+    detail: "The identifier is removed when present, because it carries no signal.",
   },
 ];
 
 export default function DataCleaning() {
+  const { results, noData, isRunning } = usePipelineResults();
+
+  if (noData) {
+    return (
+      <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">
+        Results are not loaded yet
+      </div>
+    );
+  }
+  if (isRunning) return <div className="text-muted-foreground p-4">Pipeline is running…</div>;
+
+  const eda = results?.eda;
+
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        {steps.map((step, i) => (
-          <div key={i} className="glass-card p-5 border-l-2 border-l-primary">
+        {STEPS.map((step, i) => (
+          <div key={step.title} className="glass-card p-5 border-l-2 border-l-primary">
             <div className="flex items-start gap-3">
               <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm font-bold shrink-0 mt-0.5">
                 {i + 1}
               </div>
-              <div className="flex-1 space-y-2">
+              <div className="flex-1 space-y-1">
                 <h3 className="font-semibold text-foreground">{step.title}</h3>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-destructive/5 rounded-lg p-3">
-                    <span className="text-xs text-destructive font-medium">Before</span>
-                    <p className="text-sm text-foreground mt-1">{step.before}</p>
-                  </div>
-                  <div className="bg-success/5 rounded-lg p-3">
-                    <span className="text-xs text-success font-medium">After</span>
-                    <p className="text-sm text-foreground mt-1">{step.after}</p>
-                  </div>
-                </div>
                 <p className="text-sm text-muted-foreground">{step.detail}</p>
-                {step.rows && (
-                  <div className="overflow-x-auto">
-                    <table className="text-xs">
-                      <thead><tr className="border-b border-border">
-                        <th className="py-1 pr-4 text-muted-foreground">Row</th>
-                        <th className="py-1 pr-4 text-muted-foreground">tenure</th>
-                        <th className="py-1 text-muted-foreground">TotalCharges</th>
-                      </tr></thead>
-                      <tbody>
-                        {step.rows.map(r => (
-                          <tr key={r.id} className="border-b border-border/30">
-                            <td className="py-1 pr-4 text-foreground">{r.id}</td>
-                            <td className="py-1 pr-4 text-foreground">{r.tenure}</td>
-                            <td className="py-1 text-muted-foreground italic">(blank)</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
               </div>
             </div>
           </div>
         ))}
       </div>
 
-      <div className="glass-card p-5 border-l-2 border-l-success">
-        <div className="flex items-center gap-2">
-          <CheckCircle className="w-5 h-5 text-success" />
-          <span className="font-semibold text-foreground">Dataset ready: 7,043 rows × 20 columns, 0 missing values</span>
+      {eda && (
+        <div className="glass-card p-5 border-l-2 border-l-success">
+          <p className="text-sm text-foreground">
+            Labelled rows in this run: <strong>{eda.total_customers.toLocaleString()}</strong>
+            {" "}({eda.retain_count.toLocaleString()} retained, {eda.churn_count.toLocaleString()} churned).
+          </p>
+          <p className="text-xs text-muted-foreground mt-2">
+            The pipeline does not report how many values each step changed, so no per-step counts are shown.
+          </p>
         </div>
-      </div>
+      )}
     </div>
   );
 }

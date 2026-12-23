@@ -10,7 +10,7 @@ ChurnLens has a sound model pipeline and an interface that is not yet a product.
 
 Strengths: model and threshold are chosen on out-of-fold predictions, training and serving share one pipeline object, the cost curves are real, and the backend suite runs in CI (114 tests passed on the Phase C branch, RAN).
 
-Phases A (CI foundation), B (deploy blockers) and C (honesty fixes) are merged.
+Phases A (CI foundation), B (deploy blockers), C (honesty fixes) and 1 (production shows the product, PR #18) are merged. Phase 2 (remaining honesty) was finished on 2026-12-23; see its pull request.
 
 What holds it back:
 
@@ -35,6 +35,7 @@ The decision rule: contacting a customer with churn probability p is worth p × 
 | 0. Repo hygiene | Branch protection on `main`, licence file and dataset attribution, Dependabot triage, make the CI audit job meaningful, refresh `HANDOFF.md` sections 0 to 8 | `main` is protected; no stale PRs; a red check means something | 0.5 |
 | 1. Production shows the product | Results reach the browser without a run (DEC-011); pages render from fetched data; run and upload controls removed in read-only mode; what-if page uses the API's threshold; error boundary; end-to-end test in CI | A clean browser on a production-mode stack shows data on every route, after reload and from a pasted URL. The end-to-end job was watched failing first | 1 to 2 |
 | 2. Remaining honesty | Remove or replace every generated, formula-built or typed-in value; one basis per card; one currency (US dollars); a source guard test | `git grep -n "Math.random\|Math.pow" src/pages` returns nothing and the guard fails when one is put back | 1 to 2 |
+| 2b. Cost curves without the API | Compute the cost and sensitivity curves in the browser from the shipped out-of-fold predictions (DEC-011); this row was missing from the original table | A CI parity test shows the browser equals the Python functions; the threshold and business pages load with the API stopped | 0.5 to 1 |
 | 3. Preview deployment | Deployed by CI on merge, not linked publicly; rate limiting and response hardening | The live frontend can call the live API; latency on the free instance is measured | 1 |
 | 4. Decision model and methodology | Calibration with a reliability plot; offer success rate and expected profit; bootstrap intervals; repeated cross-validation ranking; real ROC and PR points; one threshold grid; pipeline smoke test | Reliability bins within 0.05 of observed on held-out folds; ranking stated as mean ± standard deviation; artifact, snapshot and README regenerated together | 2 to 3 |
 | 5. Redesign | About six destinations (Home, Decide, Customer, Evidence, Data and method, About); a written design system; responsive from 320 px; accessibility; designed loading, asleep, unreachable and empty states; shareable scenario URLs | No horizontal overflow at five widths; automated accessibility check with zero serious violations; main chunk under 300 kB | 4 to 5 |
@@ -58,4 +59,4 @@ Latency on a fractional CPU; a full retrain and repeated cross-validation; the w
 
 ## Open with the maintainer
 
-The public contact address, and confirmation of the dataset's redistribution terms before launch.
+Nothing blocking. The contact is an email address, added with the About page in Phase 6. The dataset's terms are recorded in `data/README.md` (DEC-017).

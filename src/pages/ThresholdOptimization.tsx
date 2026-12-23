@@ -350,7 +350,11 @@ export default function ThresholdOptimization() {
         </p>
         {sensitivity?.cost_derivation?.method === "clv_derived" && (
           <div className="mt-3 text-xs text-muted-foreground border-t border-border pt-3 space-y-1">
-            <p className="text-foreground font-medium">These costs are derived from the data, not guessed:</p>
+            <p className="text-foreground font-medium">How these costs were set</p>
+            <p>
+              The monthly charge and the retained lifetime are averages measured on this dataset.
+              The gross margin, the discount and the offer length are assumptions, not measurements.
+            </p>
             <p>
               FN = avg monthly charge ({currency}{sensitivity.cost_derivation.avg_monthly_charges})
               × retained lifetime ({sensitivity.cost_derivation.retained_lifetime_months} mo)

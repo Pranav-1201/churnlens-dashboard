@@ -58,7 +58,7 @@ export default function ModelComparison() {
 
   // Sort by cost (lowest = best). Models without cost go to end.
   const sorted  = [...models].sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity));
-  const byAuc   = [...models].sort((a, b) => b.roc_auc - a.roc_auc);
+  const byAuc   = [...models].sort((a, b) => b.cv_mean - a.cv_mean);
   const byCost  = models.filter((m) => m.cost != null);
 
   return (
@@ -71,8 +71,9 @@ export default function ModelComparison() {
           Best: <strong>{best_model}</strong> | Threshold: {best_threshold} | FN: {currency}{cost_fn.toLocaleString()} | FP: {currency}{cost_fp.toLocaleString()}
         </p>
         <p className="text-muted-foreground text-xs mt-1">
-          Cost figures below are <strong>validation (out-of-fold)</strong> costs — the basis on which
-          the model and its threshold were selected. The test set is scored only once, in the final summary.
+          Every figure below is <strong>validation (out-of-fold)</strong>, the basis on which the
+          model and its threshold were selected. The test set did not influence that choice; its
+          scores are shown for the selected model only, in the final summary.
         </p>
       </div>
 
@@ -82,7 +83,7 @@ export default function ModelComparison() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
-                {["Rank", "Model", "Accuracy", "ROC-AUC", "PR-AUC", "Validation Cost", "Status"].map((h) => (
+                {["Rank", "Model", "CV ROC-AUC (mean ± std)", "Threshold", "Validation Cost", "Status"].map((h) => (
                   <th key={h} className="text-left py-2 text-muted-foreground font-medium pr-4">
                     {h}
                   </th>
@@ -103,9 +104,10 @@ export default function ModelComparison() {
                     {m.status === "Selected" ? "🏆" : i + 1}
                   </td>
                   <td className="py-2.5 pr-4 font-medium">{m.name}</td>
-                  <td className="py-2.5 pr-4">{(m.accuracy * 100).toFixed(1)}%</td>
-                  <td className="py-2.5 pr-4">{m.roc_auc.toFixed(4)}</td>
-                  <td className="py-2.5 pr-4">{m.pr_auc?.toFixed(4) ?? "—"}</td>
+                  <td className="py-2.5 pr-4">
+                    {m.cv_mean.toFixed(4)} ± {m.cv_std.toFixed(4)}
+                  </td>
+                  <td className="py-2.5 pr-4">{m.threshold ?? "—"}</td>
                   <td className="py-2.5 pr-4">
                     {m.cost != null ? `${currency}${m.cost.toLocaleString()}` : "—"}
                   </td>
@@ -123,9 +125,9 @@ export default function ModelComparison() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
         {/* ✅ FIXED: fill={CHART_COLORS[0]} added */}
-        <ChartCard title="ROC-AUC Comparison">
+        <ChartCard title="CV ROC-AUC Comparison" subtitle="Mean of the 5 cross-validation folds on the training split">
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={byAuc.map((m) => ({ name: shortName(m.name), auc: m.roc_auc, fullName: m.name }))}>
+            <BarChart data={byAuc.map((m) => ({ name: shortName(m.name), auc: m.cv_mean, fullName: m.name }))}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
               <XAxis dataKey="name" tick={{ fontSize: 11 }} />
               <YAxis domain={[0.7, 1]} tickFormatter={(v) => v.toFixed(2)} />
@@ -169,45 +171,16 @@ export default function ModelComparison() {
         </ChartCard>
       </div>
 
-      {/* CONFUSION MATRICES — mini cards */}
-      <ChartCard title="Confusion Matrices" subtitle="Held-out test set, at the default threshold 0.50">
-        <div className="flex flex-wrap gap-4">
-          {models.map((m) => (
-            <div
-              key={m.name}
-              className="border border-border rounded-lg p-4 w-[220px] shrink-0"
-            >
-              <p className="text-sm font-medium mb-2 truncate">{m.name}</p>
-              <table className="text-xs w-full">
-                <thead>
-                  <tr>
-                    <th />
-                    <th className="text-center text-muted-foreground">Pred 0</th>
-                    <th className="text-center text-muted-foreground">Pred 1</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(m.confusion_matrix ?? []).map((row: number[], ri: number) => (
-                    <tr key={ri}>
-                      <td className="text-muted-foreground pr-2">Act {ri}</td>
-                      {row.map((cell: number, ci: number) => (
-                        <td
-                          key={ci}
-                          className={`text-center font-medium ${
-                            ri === ci ? "text-green-500" : "text-red-500"
-                          }`}
-                        >
-                          {cell}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ))}
-        </div>
-      </ChartCard>
+      {/* Test-set confusion matrices for all seven models used to sit here (at threshold 0.50,
+          beside validation costs at tuned thresholds). They invited choosing a model by test
+          score, so test results are shown for the selected model only (roadmap Q13, Q15). */}
+      <div className="glass-card p-5 border-l-2 border-l-warning">
+        <p className="text-sm text-muted-foreground">
+          <strong className="text-foreground">Test-set results:</strong> shown for the selected
+          model only (see the model page and the final summary). Showing them for every model
+          would invite picking a model by its test score, which is not how this one was chosen.
+        </p>
+      </div>
 
     </div>
   );

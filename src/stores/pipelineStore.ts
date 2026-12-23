@@ -7,6 +7,7 @@ import { create } from "zustand";
 // hashed static asset, so every page can load from the CDN with no backend running (and
 // the API may be asleep on a free tier). One source of truth: the file the API also loads.
 import snapshotUrl from "../../models/results_snapshot.json?url";
+import { CURRENCY } from "../lib/runtime";
 import {
   startPipeline,
   startPipelineDemo,
@@ -69,7 +70,6 @@ export interface PipelineState {
   setBackendConnected: (v: boolean) => void;
 
   setApiBaseUrl: (url: string) => void;
-  setCurrency: (c: string) => void;
 }
 
 // ============================================
@@ -102,16 +102,17 @@ function markResults(source: "snapshot" | "run" | null) {
 }
 
 /** Store fields that must follow the results, whether they came from a run or the snapshot.
- *  Without this the selected model, threshold and costs would stay at their defaults. */
-function fieldsFromResults(results: PipelineResults) {
+ *  Without this the selected model, threshold and costs would stay at their placeholders.
+ *  A field the results lack keeps its current value; it is never replaced by an invented one. */
+function fieldsFromResults(results: PipelineResults, current: PipelineState) {
   return {
     results,
-    rowCount: results.dataset_info?.total_rows || 0,
-    colCount: results.dataset_info?.n_features || 0,
-    selectedModel: results.best_model || "Logistic Regression",
-    currentThreshold: results.best_threshold || 0.13,
-    fnCost: results.cost_fn || 10000,
-    fpCost: results.cost_fp || 500,
+    rowCount: results.dataset_info?.total_rows ?? 0,
+    colCount: results.dataset_info?.n_features ?? 0,
+    selectedModel: results.best_model ?? current.selectedModel,
+    currentThreshold: results.best_threshold ?? current.currentThreshold,
+    fnCost: results.cost_fn ?? current.fnCost,
+    fpCost: results.cost_fp ?? current.fpCost,
   };
 }
 
@@ -133,11 +134,13 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   fileName: null,
   rowCount: 0,
   colCount: 0,
-  selectedModel: "Logistic Regression",
-  currentThreshold: 0.13,
-  fnCost: 10000,
-  fpCost: 500,
-  currency: "₹",
+  // Placeholders until results load: every page that shows them is gated on results being
+  // present. They are deliberately not the old tuned-looking 0.13 / 10000 / 500.
+  selectedModel: "",
+  currentThreshold: 0.5,
+  fnCost: 0,
+  fpCost: 0,
+  currency: CURRENCY,
   isDark: initialDark,
   apiBaseUrl: "http://localhost:8000",
   businessMode: false,
@@ -163,7 +166,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
         resultsSource: "snapshot",
         snapshotError: null,
         currentStep: "Complete",
-        ...fieldsFromResults(results),
+        ...fieldsFromResults(results, now),
       });
     } catch (e) {
       set({ snapshotError: `Could not load the saved results: ${String(e)}` });
@@ -259,8 +262,6 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     setBaseUrl(url);
     set({ apiBaseUrl: url });
   },
-
-  setCurrency: (c) => set({ currency: c }),
 }));
 
 // Dev-only: expose the store for debugging and manual QA in the browser console.
@@ -311,7 +312,7 @@ function _startPolling(
           phase: "complete",
           resultsSource: "run",
           currentStep: "Complete",
-          ...fieldsFromResults(results),
+          ...fieldsFromResults(results, get()),
         });
       }
 

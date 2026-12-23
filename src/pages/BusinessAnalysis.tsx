@@ -1,7 +1,7 @@
 /**
  * BusinessAnalysis.tsx — real cost curve, real savings.
  *
- * The cost-vs-threshold curve and every rupee figure on this page come from the
+ * The cost-vs-threshold curve and every cost figure on this page come from the
  * backend, which evaluates exact confusion matrices over the selected model's
  * out-of-fold validation predictions at the FN/FP costs configured in Settings.
  *
@@ -226,7 +226,8 @@ export default function BusinessAnalysis() {
         </p>
         <p className="text-xs text-muted-foreground mt-2">
           Figures are measured on out-of-fold validation predictions — the same data used to
-          choose the threshold. Held-out test performance is reported once, in the final summary.
+          choose the threshold. Held-out test results are reported separately, for the selected
+          model only, in the final summary.
         </p>
       </div>
 

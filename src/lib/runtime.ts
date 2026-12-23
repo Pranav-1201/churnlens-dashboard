@@ -7,3 +7,10 @@
  * can never work.
  */
 export const READ_ONLY: boolean = import.meta.env.VITE_READ_ONLY === "true";
+
+/**
+ * The one currency symbol. The Telco dataset's charges are in US dollars (roadmap Q17,
+ * DEC-014). It used to be a user setting defaulting to the rupee, so the same screen could
+ * show both a rupee total and a dollar what-if.
+ */
+export const CURRENCY = "$";

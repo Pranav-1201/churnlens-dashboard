@@ -29,7 +29,7 @@ Two very different workloads share one process:
 | `features.py` | The ONE raw-row-to-features path: `engineer_features`, pipeline builders, `risk_level`. The artifact pickles a reference to `churn_intel.features.engineer_features`. |
 | `modeling.py` | Out-of-fold (OOF) validation, the model zoo, SHAP helpers. |
 | `costs.py` | Cost derivation (CLV formula), cost-vs-threshold and cost-sensitivity curves. |
-| `pipeline.py` | `run_pipeline()` orchestration: OOF selection on the training split, test set evaluated once. |
+| `pipeline.py` | `run_pipeline()` orchestration: OOF selection on the training split, then the locked choice on the test set. |
 | `artifacts.py` | Save/load/cache the pickled artifact `{pipeline, threshold, metadata}`. |
 | `inference.py` | Single-customer prediction and SHAP over the loaded artifact. |
 | `schemas.py` | `CustomerInput` (Literal-typed enums), `validate_training_frame`. |
@@ -48,7 +48,7 @@ Other backend scripts: `train.py` (produces the artifact), `seed_demo_run.py` (w
 
 ## Invariants worth protecting
 
-1. Model and threshold are chosen on OOF predictions over the training split only; the test set is evaluated once (`pipeline.py` docstring).
+1. Model and threshold are chosen on OOF predictions over the training split only; every candidate is also scored on the test set for reporting, but no test score influences the choice (`pipeline.py` docstring).
 2. Training and inference use the same fitted sklearn `Pipeline` — no second encoding path.
 3. No chart or number may be synthesized in the browser; if the backend cannot supply it, the page says so.
 4. Single worker: job tracker and `last_run.json` are process-local state.

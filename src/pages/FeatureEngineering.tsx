@@ -1,134 +1,106 @@
 /**
- * FeatureEngineering.tsx — FIXED
+ * FeatureEngineering.tsx
+ *
+ * Documents the eight features backend/churn_intel/features.py::engineer_features adds, with
+ * the formulas copied from that function. It shows no distributions: the earlier bar charts
+ * were typed-in counts that nothing computed (roadmap finding N4), and the formulas for
+ * HighSpender, LowEngagement and TenureGroup did not match the code. Counts shown here are
+ * derived from the pipeline's reported feature total, not typed in.
  */
 
-import { ChartCard } from "@/components/DashboardCards";
 import { usePipelineResults } from "@/hooks/usePipelineResults";
 
-import {
-  BarChart, Bar, XAxis, YAxis,
-  Tooltip, ResponsiveContainer,
-} from "recharts";
-
-// ✅ FIX 1 — add missing import
-import { CHART_COLORS } from "@/constants/chartColors";
-
-// (ModelMetric import not used → removed)
-
+// Keep in step with engineer_features(); each formula is that function's own expression.
 const ENGINEERED_FEATURES = [
   {
     name: "Tenure_to_Charges",
     formula: "tenure / (MonthlyCharges + 1)",
-    rationale: "Measures how long a customer stays per unit of spend.",
-    data: Array.from({ length: 6 }, (_, i) => ({
-      bin: (i * 0.2).toFixed(1),
-      count: [800, 1400, 1800, 1500, 900, 643][i],
-    })),
+    what: "Tenure relative to the monthly bill.",
   },
   {
     name: "TenureGroup",
-    formula: "pd.cut(tenure, bins=[0,12,36,72])",
-    rationale: "Groups customers by lifecycle stage.",
-    data: [
-      { bin: "Short-Term", count: 2175 },
-      { bin: "Mid-Term", count: 1539 },
-      { bin: "Long-Term", count: 3329 },
-    ],
+    formula: 'pd.cut(tenure, bins=[-1, 12, 24, 48, 72], labels=["New", "Short-Term", "Mid-Term", "Long-Term"])',
+    what: "Lifecycle stage, as four tenure bands.",
   },
   {
     name: "AvgMonthlyCharge",
     formula: "TotalCharges / (tenure + 1)",
-    rationale: "Average monthly spend.",
-    data: Array.from({ length: 5 }, (_, i) => ({
-      bin: `$${20 + i * 20}–${40 + i * 20}`,
-      count: [1200, 1400, 1600, 1500, 1343][i],
-    })),
+    what: "Average spend per month of tenure.",
   },
   {
     name: "HighSpender",
-    formula: "MonthlyCharges > 75th percentile",
-    rationale: "High spenders are more price-sensitive.",
-    data: [{ bin: "No", count: 4200 }, { bin: "Yes", count: 2843 }],
+    formula: "MonthlyCharges > 80",
+    what: "1 when the monthly bill is above 80, else 0.",
   },
   {
     name: "ServiceCount",
-    formula: "Sum of 6 binary service flags",
-    rationale: "More services = lower churn.",
-    data: Array.from({ length: 7 }, (_, i) => ({
-      bin: String(i),
-      count: [1400, 900, 1100, 1200, 1000, 800, 643][i],
-    })),
+    formula: "count of Yes across OnlineSecurity, OnlineBackup, DeviceProtection, TechSupport, StreamingTV, StreamingMovies",
+    what: "How many of the six add-on services the customer has.",
   },
   {
     name: "LowEngagement",
-    formula: "(tenure < 12) & (ServiceCount < 3)",
-    rationale: "High-risk segment.",
-    data: [{ bin: "No", count: 3643 }, { bin: "Yes", count: 3400 }],
+    formula: "ServiceCount <= 2",
+    what: "1 when the customer has two or fewer add-on services.",
   },
   {
     name: "IsMonthToMonth",
     formula: "Contract == 'Month-to-month'",
-    rationale: "Top churn predictor.",
-    data: [{ bin: "No", count: 3168 }, { bin: "Yes", count: 3875 }],
+    what: "1 for a month-to-month contract.",
   },
   {
     name: "FiberUser",
     formula: "InternetService == 'Fiber optic'",
-    rationale: "Higher churn segment.",
-    data: [{ bin: "No", count: 3947 }, { bin: "Yes", count: 3096 }],
+    what: "1 for a fibre-optic internet customer.",
   },
 ];
 
 export default function FeatureEngineering() {
   const { results } = usePipelineResults();
 
-  const originalFeatures = 19;
-  const engineeredCount = ENGINEERED_FEATURES.length;
-
-  // ✅ FIX 2 — backend does not provide n_features
-  const totalAfterEncoding = results ? "Available in model pipeline" : "run pipeline";
+  const engineered = ENGINEERED_FEATURES.length;
+  const finalFeatures = results?.dataset_info?.n_features;
+  const rawColumns = finalFeatures !== undefined ? finalFeatures - engineered : undefined;
 
   return (
     <div className="space-y-6">
 
-      {/* Summary */}
       <div className="glass-card p-5">
         <div className="flex items-center justify-center gap-6 text-sm flex-wrap">
           <span>
-            Original: <strong>{originalFeatures}</strong>
+            Raw columns used: <strong>{rawColumns ?? "—"}</strong>
           </span>
           <span>+</span>
           <span>
-            Engineered: <strong>{engineeredCount}</strong>
+            Engineered: <strong>{engineered}</strong>
           </span>
-          <span>→</span>
+          <span>=</span>
           <span>
-            After encoding: <strong>{totalAfterEncoding}</strong>
+            Features the model sees: <strong>{finalFeatures ?? "—"}</strong>
           </span>
         </div>
+        <p className="text-xs text-muted-foreground text-center mt-3">
+          Categorical columns are one-hot encoded inside the model pipeline; the encoded width is
+          not reported by the pipeline.
+        </p>
       </div>
 
-      {/* Feature cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {ENGINEERED_FEATURES.map((f) => (
           <div key={f.name} className="glass-card p-5 space-y-3">
             <h3 className="font-semibold">{f.name}</h3>
-            <code className="text-xs bg-muted px-2 py-1 rounded block">
+            <code className="text-xs bg-muted px-2 py-1 rounded block whitespace-pre-wrap break-words">
               {f.formula}
             </code>
-            <p className="text-sm text-muted-foreground">{f.rationale}</p>
-
-            <ResponsiveContainer width="100%" height={100}>
-              <BarChart data={f.data}>
-                <XAxis dataKey="bin" />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="count" fill={CHART_COLORS[0]} />
-              </BarChart>
-            </ResponsiveContainer>
-
+            <p className="text-sm text-muted-foreground">{f.what}</p>
           </div>
         ))}
+      </div>
+
+      <div className="glass-card p-5 border-l-2 border-l-warning">
+        <p className="text-sm text-muted-foreground">
+          <strong className="text-foreground">Not shown:</strong> per-feature distributions. The
+          pipeline does not report them yet, and charts of typed-in counts were removed.
+        </p>
       </div>
 
     </div>

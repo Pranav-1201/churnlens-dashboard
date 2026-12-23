@@ -1,6 +1,6 @@
 # ChurnLens — Session Handoff
 
-Living handoff for a fresh Claude Code session. Last updated 2026-11-17.
+Living handoff for a fresh Claude Code session. Last updated 2026-12-23.
 
 > **STATUS (2026-11-17): sections 0 to 8 below predate the September plan's Phases A, B and C and are historical.** Phases A, B and C are merged (PR #5, #14, #15). The current plan is [docs/ROADMAP.md](docs/ROADMAP.md); read the newest entry in section 9 first. The backend suite was 114 passed on 2026-11-15 (not 112); the live constitution is v6.35 (not v6.1); there is a `frontend` CI job, a `LICENSE` and a production mode (`CHURNLENS_ENV=production`).
 
@@ -156,6 +156,12 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 ---
 
 ## 9. Session log (5-line handoff per session; newest first)
+
+**2026-12-23 — model: `claude-opus-5-6` (Claude Code). Roadmap Phase 2 finished on branch `phase-2/remaining-honesty`.**
+- Did: found Phase 2 mostly built but uncommitted since 2026-11-18 and finished it. Generated, formula-built and typed-in values are gone; one currency; models are compared on validation figures only and test figures appear for the selected model alone (DEC-016); the dataset is credited to IBM (DEC-017, `data/README.md`); ANN and Optuna pages stay, on recorded files (DEC-018).
+- Gates this session: pytest 146 passed, 1 deselected (74% coverage); vitest 40 passed in 7 files; `tsc` exit 0, 107 files; `eslint src` 0 errors, 7 warnings; build OK. The Playwright suite was not run locally (low memory): read the CI `e2e` job on the pull request.
+- Left: roadmap row 2b (cost curves in the browser with a parity test), then Phase 3. Dependabot #7, #11, #12, #13, #19 and #20 are open. Decided with the maintainer: public contact is an email only, and the About page links GitHub, LinkedIn and a resume (Phase 6).
+- Watch out: a `claude-flow` status line leaked about 60 MB per refresh and used 6 GB until the maintainer removed it; if memory runs low, count the `node` processes first.
 
 **2026-11-18 — model: `claude-sonnet-5-5` (Claude Code). Roadmap Phase 0 landed; Phase 1 built on branch `phase-1/production-shows-product`.**
 - Did: merged PR #16 and #17, Dependabot #6, #8, #9, #10; `main` now requires `test`, `frontend`, `docker`, `catboost-thread-check`. Phase 1 (DEC-015): the browser loads the committed snapshot at start, read-only builds hide run controls, what-if trusts the API decision, route error boundary, HEAD on `/livez` and `/health`, and a production-mode Playwright suite (CI job `e2e`). That suite was red on the unmodified code (30 failed, 2 passed) and is green after (32 passed).

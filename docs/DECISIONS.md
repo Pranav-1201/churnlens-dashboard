@@ -52,8 +52,20 @@ Why: `business_cost` prices only misses and false alarms, which assumes every of
 
 **DEC-014 — Remove the Optuna and ANN pages unless their real recorded histories can be exported; show US dollars and drop the currency switcher; allow a full interface restructure (23 pages to about 6)** (2026-11-15, recorded by `claude-fable-5-2`). Accepted by the maintainer.
 Why: those two pages still draw generated values; the dataset is in US dollars; the maintainer lifted the "no dashboard redesign" scope guard for this plan (`docs/ROADMAP.md`).
-Still open: the public contact address, and confirmation of the Telco dataset's redistribution terms.
+Open at the time: the public contact address (decided 2026-12-23: an email only, added with the About page) and the Telco dataset's terms (see DEC-017).
 
 **DEC-015 — Phase 1 implementation of DEC-011: the browser loads the committed snapshot at start; read-only builds hide the run controls; the what-if page trusts the API's decision** (2026-11-18, recorded by `claude-sonnet-5-5`). Accepted by the maintainer ("Yes to all" to the Phase 1 plan).
 How: `models/results_snapshot.json` is imported with Vite's `?url`, so the build emits it as a hashed static asset and there is one copy, not two. `pipelineStore.loadSnapshot()` runs once from `App`, sets `phase: "complete"` and `resultsSource: "snapshot"`, and syncs the model, threshold and costs; a run the visitor starts replaces it. `Landing` auto-navigates only for `resultsSource === "run"`. `VITE_READ_ONLY=true` (build-time) replaces the upload and demo cards with one "Open the dashboard" button and hides "New Run"; the API still answers 403 either way. The what-if page uses the API's `prediction` and `threshold_used` instead of re-deciding against the store threshold (finding N6).
 Evidence: the new `e2e` suite (28 routes, reload, landing) was red on the unmodified code (30 failed, 2 passed) and green after (32 passed). Not done here: browser-side cost curves with the parity test; those pages still call the live API.
+
+**DEC-016 — Compare models on validation figures only; show held-out test figures for the selected model alone, at its deployed threshold** (2026-12-23, recorded by `claude-opus-5-6`). Accepted by the maintainer.
+Why: the pages, the CSV export and the PDF report printed test accuracy and test matrices at threshold 0.5 beside out-of-fold costs at tuned thresholds, for all seven models. That mixes two measurements and invites choosing a model by its test score (findings N5, N16).
+How: `ValidationTable` and `HeldOutCard` are the only components that print these figures, and `src/test/oneBasis.test.tsx` marks every banned value in the snapshot and fails if one reaches a page, the CSV or the report. The report's typed-in recommendations were removed, because the pipeline computes none.
+Consequence: the site now states that the deployed threshold catches 97.9% of churners by flagging 74.2% of customers. DEC-013 addresses the cost assumption behind that.
+Known leftover: `final_evaluation.protocol` inside the committed snapshot and artifact still says "evaluated once". No page shows it; the next retrain replaces it.
+
+**DEC-017 — The Telco file stays in the repository, credited to IBM under the Apache License 2.0** (2026-12-23, recorded by `claude-opus-5-6`). Accepted by the maintainer.
+Why: `data/telco_churn.csv` has the same git blob hash (`3de7a612`) as the file in IBM's Apache-2.0 repository. IBM does not state terms for the data file separately, so `data/README.md` records that uncertainty instead of claiming certainty. Alternatives considered: downloading the file at setup, or asking IBM (the repository is archived).
+
+**DEC-018 — Keep the ANN and Optuna pages, built only from recorded files** (2026-12-23, recorded by `claude-opus-5-6`). Resolves the condition in DEC-014.
+Why: both real histories could be exported (`src/data/ann_history.json`, `src/data/optuna_history.json`). The Optuna file is parsed from the notebook's saved output and a test compares it with a fresh export.
