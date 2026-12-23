@@ -23,8 +23,7 @@ export function Figure({ title, reading, columns, rows, children }: {
   );
 }
 
-/** Scrolls inside itself on a narrow screen, and can be scrolled with the keyboard. `relative`
- *  keeps the hidden caption inside too; without it the caption widens the whole page. */
+/** Scrolls inside itself on a narrow screen, and can be scrolled with the keyboard. */
 export function DataTable({ caption, columns, rows, tall }: {
   caption: string;
   columns: string[];
@@ -32,7 +31,7 @@ export function DataTable({ caption, columns, rows, tall }: {
   tall?: boolean;
 }) {
   return (
-    <div tabIndex={0} role="region" aria-label={caption} className={`relative overflow-auto ${tall ? "max-h-80" : ""}`}>
+    <div tabIndex={0} role="region" aria-label={caption} className={`overflow-auto ${tall ? "max-h-80" : ""}`}>
       <table className="table">
         <caption className="sr-only">{caption}</caption>
         <thead>

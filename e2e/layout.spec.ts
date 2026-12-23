@@ -31,3 +31,21 @@ for (const route of ROUTES) {
     });
   }
 }
+
+test("the label of a touched chart stays on a 320 px screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("/evidence");
+  const chart = page.locator("#ranking .recharts-wrapper").first();
+  await chart.scrollIntoViewIfNeeded();
+  const { width, height } = (await chart.boundingBox())!;
+  for (const across of [0.25, 0.6, 0.95]) {
+    await chart.hover({ position: { x: width * across, y: height / 2 } });
+    const label = chart.locator(".recharts-default-tooltip");
+    await expect(label).toBeVisible();
+    // It slides into place, so ask until it has arrived.
+    await expect.poll(async () => {
+      const box = (await label.boundingBox())!;
+      return box.x >= 0 && box.x + box.width <= 320;
+    }).toBe(true);
+  }
+});

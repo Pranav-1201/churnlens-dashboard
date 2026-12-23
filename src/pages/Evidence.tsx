@@ -87,8 +87,8 @@ function Choice({ results }: { results: PipelineResults }) {
         columns={["Model", "Log loss (mean ± SD)", "ROC-AUC (mean ± SD)", "Calibration gap", "Contacted", "Expected profit", "Status"]}
         rows={models.map((m) => [
           m.status === "Selected" ? <strong key="n">{m.name}</strong> : m.name,
-          `${m.log_loss_mean.toFixed(4)} ± ${m.log_loss_std.toFixed(4)}`,
-          `${m.cv_mean.toFixed(4)} ± ${m.cv_std.toFixed(4)}`,
+          `${m.log_loss_mean.toFixed(4)}\u00a0±\u00a0${m.log_loss_std.toFixed(4)}`,
+          `${m.cv_mean.toFixed(4)}\u00a0±\u00a0${m.cv_std.toFixed(4)}`,
           percent(m.max_calibration_gap),
           percent(m.contacted_share),
           money(m.profit),
