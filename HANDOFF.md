@@ -158,9 +158,10 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 ## 9. Session log (5-line handoff per session; newest first)
 
 **2026-12-23 (later) — model: `claude-opus-5-6` (Claude Code). Roadmap Phase 4: calibrated probabilities, expected profit, logistic regression (DEC-021 to DEC-023).**
-- Did: PR #24 (calibration and decision modules) and PR #25 (pipeline) are merged. Branch `phase-4/switch` holds the retrained model, the results, the profit pages, the browser port with its parity test, and the README; its pull request waits for the maintainer's review, because it changes the deployed model and every headline number.
+- Did: PR #24 (calibration and decision modules) and PR #25 (pipeline) are merged. Branch `phase-4/switch` holds the retrained model, the results, the profit pages, the browser port with its parity test, and the README; its pull request (#26) waits for the maintainer's review, because it changes the deployed model and every headline number.
 - Gates this session: pytest 190 passed, 1 deselected; vitest 55 passed in 8 files; `tsc` 0 errors; `eslint src` 0 errors, 7 warnings. `e2e` runs in CI only.
-- Left: review and merge that pull request; the preview deployment (needs the maintainer's Cloudflare and Render accounts, a measured `CHURNLENS_TRUSTED_PROXIES`, a Content-Security-Policy); the dependency refresh for the `audit` job; Dependabot #7, #11, #12, #13, #19, #20; then Phase 5.
+- Also merged: PR #27 (npm advisories 36 to 9, three unused packages removed) and PR #28 (fastapi 0.168, starlette 1.11, pydantic 2.13; `pip-audit` 127 entries to 2, neither with a fix yet). The local `venv` still holds the old versions: run `venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt`.
+- Left: review and merge PR #26; the preview deployment (needs the maintainer's Cloudflare and Render accounts, a measured `CHURNLENS_TRUSTED_PROXIES`, a Content-Security-Policy); the major upgrades react-router 7, vite 8, vitest 5 and jsdom 31, which keep the `audit` job red; Dependabot #7 and #13; then Phase 5.
 - Watch out: after any retrain run `python backend/export_decision_parity.py` and update the README together. Local tree-model explanations need `shap`, which Windows Application Control blocks on this machine; logistic regression and CatBoost do not use it. Sections 0 to 8 of this file are historical.
 
 **2026-12-23 — model: `claude-opus-5-6` (Claude Code). Roadmap Phase 2 finished on branch `phase-2/remaining-honesty`.**
