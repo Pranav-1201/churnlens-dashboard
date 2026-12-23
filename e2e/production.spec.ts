@@ -86,8 +86,15 @@ test.describe("while the results are still on their way", () => {
   });
 
   test("a link with other inputs never shows the starting answer", async ({ page }) => {
-    await page.goto("/decide?success=50", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Contact 2,918 of 5,634 customers.")).toBeHidden();
+    await page.goto("/decide?success=50", { waitUntil: "commit" });
+    await expect(page.getByText("Contact 2,918 of 5,634 customers.")).toBeAttached({ timeout: 2500 });
+    // Asked once each time: an assertion that retries would wait until the app has taken over.
+    let looks = 0;
+    while ((await page.locator("html").getAttribute("data-results")) === null) {
+      expect(await page.getByText("Contact 2,918 of 5,634 customers.").isVisible()).toBe(false);
+      looks++;
+    }
+    expect(looks).toBeGreaterThan(5);
     await expect(page.getByText("Contact 3,440 of 5,634 customers.")).toBeVisible();
   });
 });
