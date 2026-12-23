@@ -1,160 +1,86 @@
 /**
  * ANNEvaluation.tsx
  *
- * ANN metrics are notebook artifacts (not from the live pipeline).
- * When pipeline has run, shows REAL comparison: ANN vs actual best model.
- * This is more impressive than hardcoding "vs LR 0.8451" — it adapts.
+ * Shows only what was actually recorded for the ANN: the seeded training run exported to
+ * src/data/ann_history.json by backend/export_ann_history.py. That run recorded a test
+ * ROC-AUC and its loss history. It did not record a confusion matrix, a cost, an accuracy
+ * or ROC points, so none of those are shown (earlier versions drew a formula ROC curve and
+ * printed a cost that matched neither cost basis; see AUDIT / roadmap findings N2).
+ *
+ * The comparison is like for like: the ANN's test ROC-AUC against the pipeline's test
+ * ROC-AUC (ModelMetric.roc_auc is the held-out test score).
  */
 
-import { MetricCard, ChartCard, ConfusionMatrix } from "@/components/DashboardCards";
+import { MetricCard } from "@/components/DashboardCards";
 import { usePipelineResults } from "@/hooks/usePipelineResults";
-import { usePipelineStore } from "@/stores/pipelineStore";
-import {
-  AreaChart, Area, XAxis, YAxis,
-  Tooltip, ResponsiveContainer,
-  CartesianGrid,
-} from "recharts";
-import { CHART_COLORS } from "@/constants/chartColors";
-// Notebook-measured ANN metrics (static — from experiment)
-const ANN_METRICS = {
-  accuracy: 0.7211,
-  roc_auc: 0.8450,
-  pr_auc: null as number | null,
-  cost: 383500,
-  // ANN confusion matrix from notebook run
-  confusion_matrix: [[878, 157], [140, 234]] as number[][],
-};
-
-const rocData = Array.from({ length: 30 }, (_, i) => {
-  const fpr = i / 29;
-  return {
-    fpr: +fpr.toFixed(3),
-    tpr: +Math.min(1, fpr * 0.1 + Math.pow(fpr, 0.3) * 0.845).toFixed(3),
-  };
-});
+import annHistory from "@/data/ann_history.json";
 
 export default function ANNEvaluation() {
-  const { currency } = usePipelineStore();
   const { results } = usePipelineResults();
 
-  // Real best model for comparison — adapts to whatever pipeline found
   const bestModel = results?.models.find((m) => m.status === "Selected");
-
-  const aucDiff = bestModel
-    ? (ANN_METRICS.roc_auc - bestModel.roc_auc).toFixed(4)
-    : null;
-  const diffPositive = aucDiff !== null && parseFloat(aucDiff) > 0;
+  const diff = bestModel ? annHistory.test_auc - bestModel.roc_auc : null;
+  const insideSpread = diff !== null && bestModel ? Math.abs(diff) <= bestModel.cv_std : null;
+  const recordedOn = annHistory.generated_at.slice(0, 10);
 
   return (
     <div className="space-y-6">
 
-      {/* Context banner */}
       <div className="rounded-lg px-4 py-3 text-sm bg-muted/40 text-muted-foreground">
-        {results
-          ? "ANN metrics from notebook experiment — compared below against the live pipeline's best model."
-          : "ANN metrics from notebook experiment — run the pipeline to see a live comparison."}
+        One seeded training run (seed {annHistory.seed}), recorded on {recordedOn} by
+        {" "}<code>backend/export_ann_history.py</code>. Only values from that run are shown.
       </div>
 
-      {/* KPI row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <MetricCard title="Accuracy"  value={ANN_METRICS.accuracy.toFixed(4)} tint="primary" />
-        <MetricCard title="ROC-AUC"   value={ANN_METRICS.roc_auc.toFixed(4)}  tint="primary" />
-        <MetricCard title="PR-AUC"    value="N/A"                              tint="warning" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <MetricCard title="Test ROC-AUC" value={annHistory.test_auc.toFixed(4)} tint="primary" />
+        <MetricCard title="Best validation loss" value={annHistory.best_val_loss.toFixed(4)} tint="primary" />
         <MetricCard
-          title="Cost"
-          value={`${currency}${ANN_METRICS.cost.toLocaleString()}`}
-          tint="success"
+          title="Early stop"
+          value={`Epoch ${annHistory.early_stop_epoch}`}
+          tint="primary"
+          subtitle={`patience ${annHistory.hyperparams.patience} of max ${annHistory.hyperparams.max_epochs} epochs`}
         />
       </div>
 
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ChartCard title="Confusion Matrix" subtitle="ANN — notebook run">
-          <ConfusionMatrix matrix={ANN_METRICS.confusion_matrix} />
-        </ChartCard>
-
-        <ChartCard title="ROC Curve" subtitle="AUC = 0.8450 — notebook run">
-          <ResponsiveContainer width="100%" height={220}>
-            <AreaChart data={rocData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="fpr" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
-              <YAxis tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
-              <Tooltip />
-              <Area
-                type="monotone"
-                dataKey="tpr"
-                stroke={CHART_COLORS[0]}
-                fill={CHART_COLORS[0]}
-                fillOpacity={0.1}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </ChartCard>
-      </div>
-
-      {/* Live comparison */}
       <div className="glass-card p-5 border-l-2 border-l-primary">
         <h3 className="font-semibold text-foreground mb-3">
-          ANN vs {bestModel ? bestModel.name : "Best sklearn Model"}
+          ANN vs {bestModel ? bestModel.name : "the selected model"} (test ROC-AUC)
         </h3>
-        <div className="grid grid-cols-3 gap-4 text-center">
-          <div>
-            <p className="text-xs text-muted-foreground">ANN ROC-AUC</p>
-            <p className="text-lg font-bold text-foreground">
-              {ANN_METRICS.roc_auc.toFixed(4)}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">
-              {bestModel ? bestModel.name : "sklearn Best"}
-            </p>
-            <p className="text-lg font-bold text-foreground">
-              {bestModel ? bestModel.roc_auc.toFixed(4) : "—"}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Difference</p>
-            <p className={`text-lg font-bold ${diffPositive ? "text-success" : "text-destructive"}`}>
-              {aucDiff !== null
-                ? `${parseFloat(aucDiff) > 0 ? "+" : ""}${aucDiff}`
-                : "Run pipeline"}
-            </p>
-          </div>
-        </div>
-
-        {bestModel && (
-          <div className="grid grid-cols-3 gap-4 text-center mt-4 pt-4 border-t border-border">
-            <div>
-              <p className="text-xs text-muted-foreground">ANN Cost</p>
-              <p className="text-lg font-bold text-foreground">
-                {currency}{ANN_METRICS.cost.toLocaleString()}
-              </p>
+        {bestModel && diff !== null ? (
+          <>
+            <div className="grid grid-cols-3 gap-4 text-center">
+              <div>
+                <p className="text-xs text-muted-foreground">ANN</p>
+                <p className="text-lg font-bold text-foreground">{annHistory.test_auc.toFixed(4)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">{bestModel.name}</p>
+                <p className="text-lg font-bold text-foreground">{bestModel.roc_auc.toFixed(4)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Difference</p>
+                <p className="text-lg font-bold text-foreground">
+                  {diff >= 0 ? "+" : ""}{diff.toFixed(4)}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs text-muted-foreground">{bestModel.name} Cost</p>
-              <p className="text-lg font-bold text-foreground">
-                {currency}{bestModel.cost?.toLocaleString() ?? "—"}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Cost diff</p>
-              <p className={`text-lg font-bold ${
-                (bestModel.cost ?? 0) < ANN_METRICS.cost ? "text-success" : "text-destructive"
-              }`}>
-                {bestModel.cost
-                  ? `${currency}${Math.abs(ANN_METRICS.cost - bestModel.cost).toLocaleString()}`
-                  : "—"}
-              </p>
-            </div>
-          </div>
+            <p className="text-sm text-muted-foreground mt-3">
+              {insideSpread
+                ? `The gap is smaller than ${bestModel.name}'s fold-to-fold spread (±${bestModel.cv_std.toFixed(4)}), so this single run does not show the ANN to be better or worse.`
+                : `The gap is larger than ${bestModel.name}'s fold-to-fold spread (±${bestModel.cv_std.toFixed(4)}).`}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">Pipeline results are not loaded, so there is nothing to compare against.</p>
         )}
       </div>
 
       <div className="glass-card p-5 border-l-2 border-l-warning">
         <p className="text-sm text-muted-foreground">
-          <strong className="text-foreground">Note:</strong> ANN excluded from live deployment
-          — no sklearn pipeline integration, requires PyTorch dependency, and adds inference
-          latency with no meaningful gain in ROC-AUC on this dataset.
+          <strong className="text-foreground">Not recorded:</strong> this run did not save a
+          confusion matrix, a business cost, an accuracy or ROC curve points for the ANN, so none
+          are shown. The ANN is not part of the deployed pipeline, which is a scikit-learn pipeline
+          without PyTorch.
         </p>
       </div>
 

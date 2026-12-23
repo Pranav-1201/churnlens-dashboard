@@ -1,5 +1,7 @@
 import { toast } from 'sonner';
 import type { PipelineResults } from './api';
+import { CURRENCY } from '@/lib/runtime';
+import { heldOutResult, percent } from '@/lib/heldOut';
 
 // ============================================
 // CSV Export
@@ -109,18 +111,18 @@ function generateReportHTML(results?: PipelineResults | null): string {
 
   const totalCustomers = eda?.total_customers?.toLocaleString() ?? '—';
   const churnRate = eda ? `${(eda.churn_rate * 100).toFixed(1)}%` : '—';
-  const bestAuc = best?.roc_auc?.toFixed(3) ?? '—';
-  const bestCost = best?.cost ? `₹${best.cost.toLocaleString()}` : '—';
+  const bestAuc = best?.cv_mean?.toFixed(3) ?? '—';
+  const test = heldOutResult(results);
+  const bestCost = best?.cost ? `${CURRENCY}${best.cost.toLocaleString()}` : '—';
   const bestThreshold = results?.best_threshold ?? '—';
 
   const modelRows = [...models]
     .sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity))
     .map(m => `<tr${m.status === 'Selected' ? ' style="background:#f0fdf4"' : ''}>
       <td>${m.status === 'Selected' ? '<strong>' + m.name + '</strong>' : m.name}</td>
-      <td>${(m.accuracy * 100).toFixed(2)}%</td>
-      <td>${m.roc_auc.toFixed(4)}</td>
-      <td>${m.pr_auc?.toFixed(4) ?? '—'}</td>
-      <td>${m.cost ? `₹${m.cost.toLocaleString()}` : '—'}</td>
+      <td>${m.cv_mean.toFixed(4)} ± ${m.cv_std.toFixed(4)}</td>
+      <td>${m.threshold ?? '—'}</td>
+      <td>${m.cost ? `${CURRENCY}${m.cost.toLocaleString()}` : '—'}</td>
       <td>${m.status === 'Selected' ? '✅ Selected' : m.status}</td>
     </tr>`).join('');
 
@@ -147,37 +149,40 @@ function generateReportHTML(results?: PipelineResults | null): string {
   <div style="display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0;">
     <div class="metric"><div class="value">${totalCustomers}</div><div class="label">Total Customers</div></div>
     <div class="metric"><div class="value">${churnRate}</div><div class="label">Churn Rate</div></div>
-    <div class="metric"><div class="value">${bestAuc}</div><div class="label">Best ROC-AUC</div></div>
-    <div class="metric"><div class="value">${bestCost}</div><div class="label">Min Business Cost</div></div>
+    <div class="metric"><div class="value">${bestAuc}</div><div class="label">Selected Model CV ROC-AUC</div></div>
+    <div class="metric"><div class="value">${bestCost}</div><div class="label">Lowest Validation Cost</div></div>
   </div>
 
-  <h2>Model Comparison</h2>
+  <h2>Model Comparison (validation, out-of-fold)</h2>
   <table>
-    <tr><th>Model</th><th>Accuracy</th><th>ROC-AUC</th><th>PR-AUC</th><th>Cost</th><th>Status</th></tr>
-    ${modelRows || '<tr><td colspan="6">No pipeline results available</td></tr>'}
+    <tr><th>Model</th><th>CV ROC-AUC (mean ± std)</th><th>Threshold</th><th>Validation cost</th><th>Status</th></tr>
+    ${modelRows || '<tr><td colspan="5">No pipeline results available</td></tr>'}
   </table>
+
+  <h2>Held-out Test Results (selected model only)</h2>
+  ${test ? `<table>
+    <tr><td>Model and threshold</td><td><strong>${test.model} at ${test.threshold}</strong></td></tr>
+    <tr><td>Test customers</td><td>${test.rows.toLocaleString()}</td></tr>
+    <tr><td>Churners caught (recall)</td><td>${percent(test.recall)}</td></tr>
+    <tr><td>Flags that were right (precision)</td><td>${percent(test.precision)}</td></tr>
+    <tr><td>Customers flagged</td><td>${percent(test.flagged)}</td></tr>
+    <tr><td>Accuracy</td><td>${percent(test.accuracy)}</td></tr>
+    <tr><td>ROC-AUC</td><td>${test.rocAuc.toFixed(4)}</td></tr>
+    <tr><td>Cost</td><td>${CURRENCY}${test.cost.toLocaleString()}</td></tr>
+  </table>` : '<p>These results do not include a held-out test evaluation.</p>'}
 
   <h2>Top Churn Drivers (SHAP)</h2>
   ${shapList ? `<ol>${shapList}</ol>` : '<p>Run pipeline to see SHAP analysis</p>'}
 
   <h2>Business Impact</h2>
-  <p>At the optimal threshold of <strong>${bestThreshold}</strong>, the model minimises total business cost.</p>
+  <p>At the optimal threshold of <strong>${bestThreshold}</strong>, the selected model has its lowest validation cost.</p>
   <table>
     <tr><td>Best Model</td><td><strong>${best?.name ?? '—'}</strong></td></tr>
     <tr><td>Optimal Threshold</td><td><strong>${bestThreshold}</strong></td></tr>
-    <tr><td>FN Cost</td><td><strong>₹${results?.cost_fn?.toLocaleString() ?? '—'}</strong></td></tr>
-    <tr><td>FP Cost</td><td><strong>₹${results?.cost_fp?.toLocaleString() ?? '—'}</strong></td></tr>
-    <tr style="background:#f0fdf4"><td>Minimum Cost</td><td><strong>${bestCost}</strong></td></tr>
+    <tr><td>FN Cost</td><td><strong>${CURRENCY}${results?.cost_fn?.toLocaleString() ?? '—'}</strong></td></tr>
+    <tr><td>FP Cost</td><td><strong>${CURRENCY}${results?.cost_fp?.toLocaleString() ?? '—'}</strong></td></tr>
+    <tr style="background:#f0fdf4"><td>Lowest Validation Cost</td><td><strong>${bestCost}</strong></td></tr>
   </table>
-
-  <h2>Recommendations</h2>
-  <ol>
-    <li><strong>Target month-to-month customers</strong> with contract upgrade offers</li>
-    <li><strong>Bundle tech support & security</strong> for fiber optic users</li>
-    <li><strong>Early engagement program</strong> for new customers (tenure &lt; 6 months)</li>
-    <li><strong>Auto-pay incentives</strong> — move electronic check users to automatic payments</li>
-    <li><strong>Deploy the model</strong> with threshold ${bestThreshold} for maximum cost savings</li>
-  </ol>
 
   <p style="color:#999; font-size: 11px; margin-top: 40px; border-top: 1px solid #eee; padding-top: 16px;">
     ChurnLens — AI-Powered Customer Churn Prediction Platform

@@ -2,9 +2,9 @@ import { useParams } from 'react-router-dom';
 import {
   MetricCard,
   ChartCard,
-  ConfusionMatrix,
   StatusBadge
 } from '@/components/DashboardCards';
+import { HeldOutCard } from '@/components/HeldOutCard';
 import { usePipelineStore } from '@/stores/pipelineStore';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip,
@@ -86,30 +86,43 @@ export default function ModelPage() {
         <StatusBadge status={model.status} />
       </div>
 
-      {/* Metrics */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <MetricCard title="Accuracy" value={(model.accuracy * 100).toFixed(2) + '%'} />
-        <MetricCard title="ROC-AUC"  value={model.roc_auc.toFixed(4)} />
-        <MetricCard title="PR-AUC"   value={model.pr_auc?.toFixed(4) ?? 'N/A'} />
-        <MetricCard
-          title="Cost"
-          value={model.cost != null ? `${currency}${model.cost.toLocaleString()}` : 'N/A'}
-        />
-      </div>
+      {/* Validation figures: the one basis every model is compared on (roadmap Q13) */}
+      <ChartCard
+        title="Validation results"
+        subtitle="Out-of-fold predictions on the training rows, the basis for choosing the model and its threshold"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <MetricCard
+            title="CV ROC-AUC"
+            value={model.cv_mean.toFixed(4)}
+            subtitle={`± ${model.cv_std.toFixed(4)} across folds`}
+          />
+          <MetricCard title="Threshold" value={model.threshold ?? 'N/A'} subtitle="Lowest validation cost" />
+          <MetricCard
+            title="Validation cost"
+            value={model.cost != null ? `${currency}${model.cost.toLocaleString()}` : 'N/A'}
+            subtitle="At that threshold"
+          />
+        </div>
+      </ChartCard>
 
-      {/* Confusion Matrix */}
-      {model.confusion_matrix && (
-        <ChartCard title="Confusion Matrix">
-          <ConfusionMatrix matrix={model.confusion_matrix} />
-        </ChartCard>
+      {/* Held-out test figures: the selected model only (roadmap Q15) */}
+      {model.status === 'Selected' ? (
+        <HeldOutCard results={results} />
+      ) : (
+        <div className="glass-card p-5 border-l-2 border-l-warning">
+          <p className="text-sm text-muted-foreground">
+            Held-out test results are shown for the selected model only ({results.best_model}).
+            Showing them here would invite choosing a model by its test score.
+          </p>
+        </div>
       )}
 
       {/* ROC + PR curves: intentionally not drawn until the backend returns real points */}
       <ChartCard title="ROC and PR curves" subtitle="Not available">
         <p className="text-sm text-muted-foreground">
-          The backend reports this model&apos;s ROC-AUC ({model.roc_auc.toFixed(4)}) and PR-AUC (
-          {model.pr_auc?.toFixed(4) ?? 'N/A'}) but not the per-threshold points, so no curve is
-          drawn. A curve generated from the AUC alone would be invented.
+          The backend reports areas under the curves but not the per-threshold points, so no curve
+          is drawn. A curve generated from the area alone would be invented.
         </p>
       </ChartCard>
 

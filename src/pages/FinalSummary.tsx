@@ -3,7 +3,9 @@
  * Replaces: import { MODEL_RESULTS } from "@/data/mockData"
  */
 
-import { ChartCard, StatusBadge } from "@/components/DashboardCards";
+import { ChartCard } from "@/components/DashboardCards";
+import { HeldOutCard } from "@/components/HeldOutCard";
+import { ValidationTable } from "@/components/ValidationTable";
 import { usePipelineStore } from "@/stores/pipelineStore";
 import { usePipelineResults } from "@/hooks/usePipelineResults";
 import { CheckCircle, AlertTriangle } from "lucide-react";
@@ -58,16 +60,14 @@ export default function FinalSummary() {
       <div className="glass-card p-8 border-2 border-warning/50 text-center space-y-4">
         <div className="text-3xl">🏆</div>
         <h2 className="text-2xl font-bold text-foreground">{best.name}</h2>
-        <p className="text-muted-foreground">Business-Optimal Model</p>
+        <p className="text-muted-foreground">Selected for the lowest validation cost</p>
 
         <div className="flex justify-center gap-6 flex-wrap">
           {[
-            ["Accuracy", `${(best.accuracy * 100).toFixed(2)}%`],
-            ["ROC-AUC", best.roc_auc.toFixed(4)],
-            ["PR-AUC", best.pr_auc?.toFixed(4) ?? "—"],
             ["Threshold", String(best_threshold)],
-            ["FN Cost", `${currency}${cost_fn.toLocaleString()}`],
-            ["Total Cost", best.cost ? `${currency}${best.cost.toLocaleString()}` : "—"],
+            ["Validation cost", best.cost ? `${currency}${best.cost.toLocaleString()}` : "—"],
+            ["Missed churner", `${currency}${cost_fn.toLocaleString()}`],
+            ["Unneeded offer", `${currency}${cost_fp.toLocaleString()}`],
           ].map(([k, v]) => (
             <div key={k} className="text-center">
               <p className="text-xs text-muted-foreground">{k}</p>
@@ -85,51 +85,15 @@ export default function FinalSummary() {
           </div>
         )}
         <div className="text-xs text-muted-foreground">
-          Mean: {best.cv_mean?.toFixed(4) ?? '—'} ± {best.cv_std?.toFixed(4) ?? '—'}
+          Mean CV ROC-AUC: {best.cv_mean?.toFixed(4) ?? '—'} ± {best.cv_std?.toFixed(4) ?? '—'}
         </div>
       </div>
 
+      <HeldOutCard results={results} />
+
       {/* Full model comparison table */}
-      <ChartCard title="Full Model Comparison">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border">
-                {["Model", "Accuracy", "ROC-AUC", "PR-AUC", "Cost", "CV Mean ± Std", "Status"].map((h) => (
-                  <th key={h} className="text-left py-2 text-muted-foreground font-medium">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {[...models]
-                .sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity))
-                .map((m) => (
-                  <tr
-                    key={m.name}
-                    className={`border-b border-border/30 ${
-                      m.status === "Selected" ? "bg-warning/5" : ""
-                    }`}
-                  >
-                    <td className="py-2 font-medium text-foreground">{m.name}</td>
-                    <td className="py-2 text-foreground">{(m.accuracy * 100).toFixed(2)}%</td>
-                    <td className="py-2 text-foreground">{m.roc_auc.toFixed(4)}</td>
-                    <td className="py-2 text-foreground">{m.pr_auc?.toFixed(4) ?? "—"}</td>
-                    <td className="py-2 text-foreground">
-                      {m.cost ? `${currency}${m.cost.toLocaleString()}` : "—"}
-                    </td>
-                    <td className="py-2 text-foreground font-mono text-xs">
-                      {m.cv_mean?.toFixed(4)} ± {m.cv_std?.toFixed(4)}
-                    </td>
-                    <td className="py-2">
-                      <StatusBadge status={m.status} />
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
+      <ChartCard title="Full Model Comparison" subtitle="Validation (out-of-fold) results, lowest cost first">
+        <ValidationTable models={models} />
       </ChartCard>
 
       {/* Dataset summary */}

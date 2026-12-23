@@ -5,9 +5,10 @@ Correctness contract (Phase 1 fix pass, see AUDIT.md):
     features.py — the same object used verbatim at inference. No hand-rolled
     get_dummies/reindex anywhere (fixes §3.A / brief #8 by construction).
   * Thresholds and the winning model are chosen ONLY on out-of-fold predictions
-    over the training split (StratifiedKFold). The test set is evaluated exactly
-    once, at the end, with the model and threshold already locked in
-    (fixes brief #1/#2 and §4.C — this includes CatBoost's CV).
+    over the training split (StratifiedKFold); this includes CatBoost's CV
+    (fixes brief #1/#2 and §4.C). Every candidate is also scored on the test set
+    for reporting, but no test score influences the selection. The final evaluation
+    applies the locked model and threshold to the test set.
   * Per-customer SHAP rows are mapped back by index LABEL, not position (§4.E).
   * Risk bands derive from the actual decision threshold (§4.F).
 """
@@ -127,7 +128,7 @@ def run_pipeline(
             else:
                 m["status"] = "Evaluated"
 
-        # ── Final evaluation: the ONE look at the test set with locked choices
+        # ── Final evaluation: the locked model and threshold on the test set
         probs_test_best = best.pop("_probs_test")
         y_pred_final = (probs_test_best >= best_threshold).astype(int)
         y_pred_default = (probs_test_best >= 0.5).astype(int)
@@ -144,8 +145,8 @@ def run_pipeline(
             "test_confusion_matrix_at_threshold": confusion_matrix(y_test, y_pred_final).tolist(),
             "protocol": (
                 "Model and threshold were selected on out-of-fold validation "
-                "predictions over the training split only; the test set was "
-                "evaluated once, here."
+                "predictions over the training split only; no test score "
+                "influenced the selection."
             ),
         }
         logger.info("FINAL: %s @ t=%s -> test_cost=%s (default-0.5 cost %s)",

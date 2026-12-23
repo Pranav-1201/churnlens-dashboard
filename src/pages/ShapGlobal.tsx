@@ -20,15 +20,10 @@ function NoData() {
   );
 }
 
-function inferDirection(feature: string): "increases" | "decreases" {
-  const riskPositive = [
-    "IsMonthToMonth", "FiberUser", "LowEngagement",
-    "HighSpender", "MonthlyCharges",
-  ];
-  return riskPositive.some((f) => feature.includes(f))
-    ? "increases"
-    : "decreases";
-}
+// Mean |SHAP| has no sign: it says how much a feature moves the score, not which way. An
+// earlier version labelled features "increases" or "decreases" churn risk from a hard-coded
+// list of names, which was invented. A real signed summary needs the pipeline to compute it
+// (roadmap Q11), so until then this page shows magnitude only.
 
 export default function ShapGlobal() {
   const { results, noData, isRunning } = usePipelineResults();
@@ -40,7 +35,6 @@ export default function ShapGlobal() {
       .map((d) => ({
         feature: d.feature,
         shap: d.importance,
-        direction: inferDirection(d.feature),
       }));
   }, [results]);
 
@@ -53,7 +47,7 @@ export default function ShapGlobal() {
 
       <ChartCard
         title="Mean |SHAP| Values — Top 20 Features"
-        subtitle={`Computed from ${results.dataset_info?.test_size ?? 0} test samples`}
+        subtitle={`Mean absolute SHAP over ${results.customer_shap?.length ?? 0} sampled test customers (magnitude only, not direction)`}
       >
         <ResponsiveContainer width="100%" height={500}>
           <BarChart data={data} layout="vertical">
@@ -76,13 +70,8 @@ export default function ShapGlobal() {
             <div className="text-lg font-bold text-primary">#{i + 1}</div>
             <h4 className="text-sm font-semibold break-words">{s.feature}</h4>
             <p className="text-xs text-muted-foreground">
-              Avg SHAP: <strong>{s.shap.toFixed(4)}</strong>
+              Avg |SHAP|: <strong>{s.shap.toFixed(4)}</strong>
             </p>
-            <span className={`text-xs ${
-              s.direction === "increases" ? "text-destructive" : "text-success"
-            }`}>
-              {s.direction === "increases" ? "↑ Increases" : "↓ Decreases"} churn risk
-            </span>
           </div>
         ))}
       </div>

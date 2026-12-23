@@ -4,8 +4,9 @@ import {
 } from 'lucide-react';
 
 import {
-  MetricCard, ChartCard, StatusBadge
+  MetricCard, ChartCard
 } from '@/components/DashboardCards';
+import { ValidationTable } from '@/components/ValidationTable';
 
 import { usePipelineStore } from '@/stores/pipelineStore';
 import { Button } from '@/components/ui/button';
@@ -51,18 +52,19 @@ export default function DashboardHome() {
         />
 
         <MetricCard
-          title={businessMode ? 'Model Performance' : 'Best Model AUC'}
-          value={best?.roc_auc?.toFixed(3) ?? '—'}
+          title={businessMode ? 'Model Performance' : 'Selected Model CV AUC'}
+          value={best?.cv_mean?.toFixed(3) ?? '—'}
           icon={<Award />}
           tint="primary"
-          subtitle={best?.name}
+          subtitle={best ? `${best.name}, ± ${best.cv_std.toFixed(3)} across folds` : undefined}
         />
 
         <MetricCard
-          title="Min Business Cost"
+          title="Lowest Validation Cost"
           value={best?.cost ? `${currency}${(best.cost / 1000).toFixed(0)}K` : '—'}
           icon={<DollarSign />}
           tint="success"
+          subtitle={best?.threshold != null ? `At threshold ${best.threshold}` : undefined}
         />
       </div>
 
@@ -95,31 +97,8 @@ export default function DashboardHome() {
       </ChartCard>
 
       {/* Leaderboard */}
-      <ChartCard title="Model Leaderboard">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border">
-                <th className="text-left py-2 text-muted-foreground font-medium">Model</th>
-                <th className="text-left py-2 text-muted-foreground font-medium">Accuracy</th>
-                <th className="text-left py-2 text-muted-foreground font-medium">ROC-AUC</th>
-                <th className="text-left py-2 text-muted-foreground font-medium">Cost</th>
-                <th className="text-left py-2 text-muted-foreground font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...models].sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity)).map((m) => (
-                <tr key={m.name} className={`border-b border-border/30 ${m.status === 'Selected' ? 'bg-warning/5' : ''}`}>
-                  <td className="py-2 font-medium">{m.name}</td>
-                  <td className="py-2">{(m.accuracy * 100).toFixed(2)}%</td>
-                  <td className="py-2">{m.roc_auc.toFixed(4)}</td>
-                  <td className="py-2">{m.cost ? `${currency}${m.cost.toLocaleString()}` : '—'}</td>
-                  <td className="py-2"><StatusBadge status={m.status} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <ChartCard title="Model Leaderboard" subtitle="Validation (out-of-fold) results, lowest cost first">
+        <ValidationTable models={models} />
       </ChartCard>
 
       {/* Actions */}
@@ -133,10 +112,10 @@ export default function DashboardHome() {
           <Button variant="outline" onClick={() => exportToCSV(
             models.map(m => ({
               Model: m.name,
-              Accuracy: m.accuracy,
-              'ROC-AUC': m.roc_auc,
-              'PR-AUC': m.pr_auc ?? '',
-              Cost: m.cost ?? '',
+              'CV ROC-AUC mean': m.cv_mean,
+              'CV ROC-AUC std': m.cv_std,
+              Threshold: m.threshold ?? '',
+              'Validation cost': m.cost ?? '',
               Status: m.status,
             })),
             'churnlens-models'

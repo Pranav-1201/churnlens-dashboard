@@ -149,7 +149,8 @@ export interface ThresholdCurveResponse {
   note?: string;
 }
 
-/** How FN/FP costs were derived from the dataset (CLV-based), not guessed. */
+/** How the FN/FP costs were set: averages measured on the dataset, multiplied by assumptions
+ *  (margin, discount, offer length) from backend/config.yaml. */
 export interface CostDerivation {
   method: string;
   avg_monthly_charges?: number;
@@ -202,6 +203,20 @@ export interface PipelineResults {
   eda: EDAInfo;
 
   threshold_curve?: ThresholdCurveResponse;
+
+  /** Names of the features the model sees, in order (after feature engineering). */
+  feature_names?: string[];
+
+  /** The one evaluation on the held-out test set, at the selected threshold. */
+  final_evaluation?: {
+    model: string;
+    threshold: number;
+    /** [[tn, fp], [fn, tp]] */
+    test_confusion_matrix_at_threshold: number[][];
+    test_cost_at_threshold: number;
+    test_roc_auc: number;
+    protocol: string;
+  };
 }
 
 // ============================================

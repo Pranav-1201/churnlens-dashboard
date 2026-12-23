@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChartCard } from '@/components/DashboardCards';
 import { usePipelineStore } from '@/stores/pipelineStore';
 import { Button } from '@/components/ui/button';
@@ -8,11 +8,18 @@ import { toast } from 'sonner';
 import { checkHealth } from '@/services/api';
 
 export default function SettingsPage() {
-  const { isDark, toggleTheme, apiBaseUrl, setApiBaseUrl, fnCost, fpCost, setCosts, currency, setCurrency, businessMode, toggleBusinessMode, backendConnected, setBackendConnected } = usePipelineStore();
+  const { isDark, toggleTheme, apiBaseUrl, setApiBaseUrl, fnCost, fpCost, setCosts, businessMode, toggleBusinessMode, backendConnected, setBackendConnected } = usePipelineStore();
   const [url, setUrl] = useState(apiBaseUrl);
   const [fn, setFn] = useState(fnCost);
   const [fp, setFp] = useState(fpCost);
   const [testing, setTesting] = useState(false);
+
+  // The costs arrive with the results, possibly after this page mounted (a direct visit).
+  // Without this the inputs would keep the pre-load values and "Update Costs" would send them.
+  useEffect(() => {
+    setFn(fnCost);
+    setFp(fpCost);
+  }, [fnCost, fpCost]);
 
   const testConnection = async () => {
     setTesting(true);
@@ -112,15 +119,6 @@ export default function SettingsPage() {
         </div>
       </ChartCard>
 
-      <ChartCard title="Currency">
-        <div className="flex gap-2">
-          {['₹', '$', '€'].map(c => (
-            <Button key={c} variant={currency === c ? 'default' : 'outline'} size="sm" onClick={() => setCurrency(c)}>
-              {c}
-            </Button>
-          ))}
-        </div>
-      </ChartCard>
     </div>
   );
 }
