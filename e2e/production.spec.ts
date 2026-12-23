@@ -69,8 +69,9 @@ test("the charts draw", async ({ page }) => {
 test("a shared link opens with the same answer", async ({ page }) => {
   await open(page, "/decide");
   await page.getByRole("textbox", { name: "Offers that work" }).fill("50");
-  const answer = await page.getByText(/^Contact [\d,]+ of/).textContent();
   await expect(page).toHaveURL(/\?success=50$/);
+  await expect(page.getByText(/^Contact [\d,]+ of/)).not.toHaveText(/2,918/);
+  const answer = await page.getByText(/^Contact [\d,]+ of/).textContent();
   const other = await page.context().newPage();
   await open(other, page.url());
   await expect(other.getByText(/^Contact [\d,]+ of/)).toHaveText(answer!);
@@ -83,7 +84,7 @@ test("a customer is scored by the live API", async ({ page }) => {
   await page.getByRole("button", { name: "Score this customer" }).click();
   const { probability } = await (await reply).json();
   await expect(page.getByText(`${(probability * 100).toFixed(1)}%`)).toBeVisible();
-  await expect(page.getByText("What moved the score")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What moved the score" })).toBeVisible();
 });
 
 test("the site does not offer what the server forbids", async ({ page }) => {

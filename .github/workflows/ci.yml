@@ -130,9 +130,10 @@ jobs:
       - name: Type check (and prove it compiled real files)
         run: |
           npx tsc -p tsconfig.app.json --noEmit --listFiles > /tmp/tsc-files.txt
-          n=$(grep -vc node_modules /tmp/tsc-files.txt)
-          echo "first-party files compiled: $n"
-          test "$n" -gt 50
+          n=$(grep -v node_modules /tmp/tsc-files.txt | grep -cE "\.tsx?$")
+          tracked=$(git ls-files "src/*.ts" "src/*.tsx" | wc -l)
+          echo "first-party files compiled: $n of $tracked"
+          test "$n" -gt 0 && test "$n" -eq "$tracked"
 
       - name: Unit tests
         run: npm run test

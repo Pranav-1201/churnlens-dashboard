@@ -39,7 +39,7 @@ function Decision({ results }: { results: PipelineResults }) {
       </p>
       {d && d.avg_monthly_charges !== undefined && d.retained_lifetime_months !== undefined && d.gross_margin !== undefined &&
         d.retention_discount !== undefined && (
-        <DataTable
+        <div className="mt-6"><DataTable
           caption="Where the starting inputs come from"
           columns={["Input", "Start", "Measured on the training customers", "Assumed"]}
           rows={[
@@ -47,7 +47,7 @@ function Decision({ results }: { results: PipelineResults }) {
             ["Offer cost", money(results.cost_fp), `${CURRENCY}${d.avg_monthly_charges} a month`, `${percent(d.retention_discount, 0)} discount for ${d.offer_duration_months} months`],
             ["Success rate", percent(results.save_rate, 0), "Nothing: the data has no record of offers", "All of it"],
           ]}
-        />
+        /></div>
       )}
     </Section>
   );
@@ -61,7 +61,7 @@ function Protocol({ results }: { results: PipelineResults }) {
     "Correct the scores with a two-parameter logistic curve, judged on customers left out of its fit, so that they are probabilities.",
     `Choose the model by a rule written down before training. ${selection?.rule ?? ""}`,
     "Compute the contact line from the inputs, using the rule above.",
-    "Score the customers set aside once with the finished model, and report the result.",
+    "Score the customers set aside with the finished model, and report the result. Earlier versions of the project scored them too, so this is a check and not fresh proof.",
   ];
   return (
     <Section id="protocol" title="How the model was built">

@@ -128,6 +128,7 @@ function Tool({ results }: { results: PipelineResults }) {
   const [status, setStatus] = useState<Status>("idle");
   const [slow, setSlow] = useState(false);
   const request = useRef<AbortController>();
+  const answer = useRef<HTMLElement>(null);
   const id = useId();
   const problems = customerProblems(text);
 
@@ -169,6 +170,9 @@ function Tool({ results }: { results: PipelineResults }) {
     request.current?.abort();
     const mine = (request.current = new AbortController());
     setStatus("scoring");
+    // On a phone the result is above the form, so bring the visitor to it.
+    answer.current?.focus({ preventScroll: true });
+    answer.current?.scrollIntoView({ block: "nearest" });
     try {
       const result = await scoreCustomer(
         { ...customer, tenure: Number(text.tenure), MonthlyCharges: Number(text.MonthlyCharges), TotalCharges: Number(text.TotalCharges) },
@@ -237,7 +241,7 @@ function Tool({ results }: { results: PipelineResults }) {
         </button>
       </form>
 
-      <section aria-label="Result" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+      <section ref={answer} tabIndex={-1} aria-label="Result" className="order-first min-w-0 scroll-mt-20 outline-none lg:sticky lg:order-none lg:top-24 lg:self-start">
         <div role="status">
           {status === "scoring" && (
             <p className="mb-6 border-l-4 border-primary pl-4">
