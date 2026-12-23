@@ -5,10 +5,10 @@ Run from the repo root. Baselines measured 2026-12-24 on Windows, Python 3.11.9,
 | # | Check | Command | Expected (baseline) |
 |---|---|---|---|
 | 1 | Backend tests + coverage | `venv\Scripts\python.exe -m pytest --cov=churn_intel` | `192 passed, 1 deselected` (~15 s) — coverage must not fall |
-| 2 | Frontend tests | `npm run test` | `Test Files 8 passed (8)`, `Tests 148 passed (148)` |
+| 2 | Frontend tests | `npm run test` | `Test Files 8 passed (8)`, `Tests 152 passed (152)` |
 | 3 | Type check compiled real files | `npx tsc -p tsconfig.app.json --noEmit --listFiles` | exit 0, and the list holds every tracked file of `src` (47; CI compares the two counts) (a solution-style root `tsc` with `files: []` compiles nothing) |
 | 4 | Lint (first-party only) | `npx eslint src e2e` | no output: 0 errors, 0 warnings. (`npm run lint` at the root also lints `venv/` until eslint ignores it: ignore its numbers.) |
-| 5 | Production build | `npm run build` | main chunk (`assets/index-*.js`) 208 kB; CI fails at 300 kB |
+| 5 | Production build | `npm run build` | `prerendered 7 pages`; main chunk (`assets/index-*.js`) 208 kB; CI fails at 300 kB |
 | 6 | API boots and serves | `cd backend` then `..\venv\Scripts\python.exe -m uvicorn main:app --port 8765` ; `curl http://127.0.0.1:8765/health` | `"status":"ok"`, `"model_name":"Logistic Regression"`, `"feature_count":56` (columns after one-hot encoding) |
 | 7 | Prediction is deterministic | `curl -X POST http://127.0.0.1:8765/predict -H "Content-Type: application/json" -d "{}"` | `probability` 0.5547, `prediction` 1, `threshold_used` 0.18 (changes only when the artifact is retrained) |
 | 8 | Bad input is rejected | same call with `{"Contract":"Weekly"}` and `{"tenure":-1}` | HTTP 422 both |

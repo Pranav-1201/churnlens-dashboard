@@ -16,6 +16,9 @@ ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 # the UI then hides the upload and run controls the server would refuse anyway.
 ARG VITE_READ_ONLY=false
 ENV VITE_READ_ONLY=${VITE_READ_ONLY}
+# The public address, such as https://example.com. Adds canonical links and a sitemap.
+ARG SITE_URL=
+ENV SITE_URL=${SITE_URL}
 RUN npm run build
 
 # ---- serve stage ----

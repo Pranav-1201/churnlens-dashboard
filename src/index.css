@@ -81,6 +81,11 @@
   }
 }
 
+/* See public/start.js. */
+[data-waiting] #root {
+  visibility: hidden;
+}
+
 @media print {
   :root {
     --background: 0 0% 100%;

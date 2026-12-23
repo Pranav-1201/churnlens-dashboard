@@ -75,7 +75,10 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   currentStep: "",
   logs: [],
   error: null,
-  results: null,
+  // While the pages are written at build time (scripts/prerender.mjs), the results come from there.
+  results: import.meta.env.SSR
+    ? ((globalThis as { __CHURNLENS_RESULTS__?: PipelineResults }).__CHURNLENS_RESULTS__ ?? null)
+    : null,
   resultsSource: null,
   snapshotError: null,
 

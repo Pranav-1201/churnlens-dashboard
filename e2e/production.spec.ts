@@ -6,7 +6,7 @@ import { OLD_ROUTES } from "../src/lib/links";
 // read-only), so every page must show the committed results on its own. Before this test
 // existed, the demo failed and 12 of 23 routes were empty.
 
-const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about"];
+const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about", "/privacy"];
 
 /** Collects uncaught page errors and console errors so a route cannot "pass" while broken. */
 function watchErrors(page: Page): string[] {
@@ -46,6 +46,51 @@ for (const path of PAGES) {
     expect(asked).toEqual([]);
   });
 }
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("every page has its text, title and description", async ({ page }) => {
+    const titles = new Set<string>();
+    const descriptions = new Set<string | null>();
+    for (const path of PAGES) {
+      await page.goto(path);
+      const heading = await page.locator("h1").textContent();
+      await expect(page).toHaveTitle(`${heading} | ChurnLens`);
+      await expect(page.getByRole("main")).not.toContainText(/NaN|undefined|Loading/);
+      titles.add(await page.title());
+      descriptions.add(await page.locator('meta[name="description"]').getAttribute("content"));
+    }
+    expect(titles.size).toBe(PAGES.length);
+    expect(descriptions.size).toBe(PAGES.length);
+    await page.goto("/");
+    await expect(page.getByText("Contact 2,918 of 5,634 customers.")).toBeVisible();
+  });
+});
+
+test.describe("while the results are still on their way", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/results_snapshot-*.json", async (r) => {
+      await new Promise((done) => setTimeout(done, 3000));
+      await r.continue();
+    });
+  });
+
+  test("the page can already be read, and never falls back to Loading", async ({ page }) => {
+    await page.goto("/decide", { waitUntil: "commit" });
+    await expect(page.getByText("Contact 2,918 of 5,634 customers.")).toBeVisible({ timeout: 2500 });
+    while ((await page.locator("html").getAttribute("data-results")) === null) {
+      expect(await page.getByRole("main").textContent()).not.toContain("Loading");
+    }
+    await expect(page.getByText("Contact 2,918 of 5,634 customers.")).toBeVisible();
+  });
+
+  test("a link with other inputs never shows the starting answer", async ({ page }) => {
+    await page.goto("/decide?success=50", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Contact 2,918 of 5,634 customers.")).toBeHidden();
+    await expect(page.getByText("Contact 3,440 of 5,634 customers.")).toBeVisible();
+  });
+});
 
 test("every address of the first interface still leads somewhere", async ({ page }) => {
   for (const [from, to] of Object.entries(OLD_ROUTES)) {
