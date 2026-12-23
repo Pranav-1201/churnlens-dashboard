@@ -33,9 +33,10 @@ Most ML projects optimize for accuracy.
 
 ## 💰 Cost-Sensitive Learning (Core Innovation)
 
-The FN/FP costs are **derived from the dataset**, not guessed. The old hardcoded
-₹10,000 / ₹500 were arbitrary magic numbers; they are now computed with a
-documented CLV formula (`derive_costs()` in `backend/churn_intel/costs.py`):
+The FN/FP costs combine **averages measured on the dataset** (monthly charge, retained
+lifetime) with **three stated assumptions** (margin, discount, offer length). They replace
+the old hardcoded 10,000 / 500, and are computed with a documented CLV formula
+(`derive_costs()` in `backend/churn_intel/costs.py`):
 
 * **FN (missed churner)** = `avg_monthly_charges × retained_lifetime_months × gross_margin`
   — the margin on the revenue a churner would have produced over a typical
@@ -68,7 +69,7 @@ Instead of default `0.5`, the project:
 * Tests multiple thresholds
 * Selects the **cost-optimal threshold on out-of-fold validation data only** — the test set is never used for tuning
 
-📉 Result (deployed model, single evaluation on the held-out test set):
+📉 Result (deployed model at its locked threshold, on the held-out test set):
 
 * Cost at default threshold 0.5: 75,439 cost units
 * Cost at the locked threshold 0.07: 32,321 cost units
@@ -82,8 +83,8 @@ rupees). Earlier revisions of this README priced the same test results at the ol
 > *on the test set* and reported a test cost 6–9% lower than the honest one (at the
 > old fixed 10,000 / 500 costs: 382,500–392,500 against 419,500). That number was
 > leaked — the test set was used for model selection, threshold tuning, *and* the final
-> report. The protocol was rebuilt (validation-only selection, one look at the
-> test set). A worse-looking number, but one that generalizes — finding and fixing
+> report. The protocol was rebuilt (validation-only selection, no test score
+> influences it). A worse-looking number, but one that generalizes — finding and fixing
 > this is part of the project story.
 
 ### Interactive cost curve (dashboard)
@@ -107,7 +108,7 @@ client.
 > **"Cost" in the model-comparison table is validation cost.** The per-model
 > cost shown on the Model Comparison page is the **out-of-fold (validation)**
 > business cost — the exact quantity model selection minimises. It is *not* a
-> test-set number; the held-out test set is scored once, in the final summary.
+> test-set number; held-out test results are shown for the selected model only.
 
 ---
 
@@ -356,10 +357,12 @@ python train.py
 
 The code is released under the [MIT License](LICENSE).
 
-The repository includes the Telco customer churn sample file (`data/telco_churn.csv`) so the
-demo runs offline. Its original source and redistribution terms have **not been confirmed yet**,
-and the MIT License above covers the code only, not that file. If you are the data owner and
-want it removed, open an issue.
+The MIT License covers the code only. The dataset (`data/telco_churn.csv`) is IBM's Telco customer
+churn sample, identical to the file in IBM's
+[telco-customer-churn-on-icp4d](https://github.com/IBM-Labs/telco-customer-churn-on-icp4d)
+repository, which is published under the Apache License 2.0. IBM does not state terms for the data
+file separately; [`data/README.md`](data/README.md) records the source, the terms and that
+uncertainty.
 
 ## 👨‍💻 Author
 
