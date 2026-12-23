@@ -1,10 +1,9 @@
 /**
  * ThresholdOptimization.tsx — plots the REAL cost-vs-threshold curve.
  *
- * Every point comes from the backend, which evaluates an exact confusion matrix
- * at each threshold over the selected model's out-of-fold validation
- * predictions. The FN/FP costs set on the Settings page are sent to the backend
- * and the curve is recomputed server-side.
+ * Every point is an exact confusion matrix at one threshold over the selected
+ * model's out-of-fold validation predictions, computed in the browser by
+ * src/lib/costCurve.ts for the FN/FP costs set on the Settings page.
  *
  * This file previously synthesised the whole curve from a single confusion
  * matrix using sigmoid/exponential ramps. It plotted numbers no model ever
@@ -44,7 +43,7 @@ export default function ThresholdOptimization() {
 
   const threshold = localThreshold ?? currentThreshold;
 
-  // Chart rows are the backend's points, verbatim. `costK` is display-only.
+  // Chart rows are the computed points, verbatim. `costK` is display-only.
   const thresholdData = useMemo(
     () =>
       (curveData?.curve ?? []).map((p) => ({

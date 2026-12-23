@@ -35,6 +35,8 @@ client polls GET /pipeline-status/{job_id}, then GET /results/{job_id}
 
 `/metrics`, `/eda`, `/shap/{i}`, `/shap-global`, `/threshold-curve`, `/cost-sensitivity` all read `_last_results` (module-level dict in `main.py`, loaded from `models/last_run.json` at import). With no previous run they return 404/204 — the dashboard then shows its empty state.
 
+The threshold and business pages do not wait for the API: `useThresholdCurve` and `useCostSensitivity` compute their curves in the browser with `src/lib/costCurve.ts` from the predictions in the loaded results. A change to `costs.py` therefore also touches `costCurve.ts` and `tests/fixtures/cost_parity.json` (run `python backend/export_cost_parity.py`).
+
 ## 4. Offline training
 
 `python backend/train.py` -> `pipeline.run_pipeline(..., artifact_path=...)` -> `artifacts.save_artifact` writes `models/churn_model.pkl` with metadata (`model_name`, `threshold`, `feature_names`, `trained_at`, `git_commit`, `sklearn_version`, `cost_fn`, `cost_fp`, `final_evaluation`).

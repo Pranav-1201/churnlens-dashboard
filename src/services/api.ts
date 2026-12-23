@@ -182,6 +182,14 @@ export interface CostSensitivityResponse {
   cost_derivation?: CostDerivation;
 }
 
+/** The selected model's out-of-fold predictions on the training split. */
+export interface ValidationOof {
+  model?: string;
+  y_true: number[];
+  probs: number[];
+  note?: string;
+}
+
 export interface PipelineResults {
   models: ModelMetric[];
 
@@ -203,6 +211,10 @@ export interface PipelineResults {
   eda: EDAInfo;
 
   threshold_curve?: ThresholdCurveResponse;
+
+  validation_oof?: ValidationOof;
+
+  cost_derivation?: CostDerivation;
 
   /** Names of the features the model sees, in order (after feature engineering). */
   feature_names?: string[];
@@ -304,8 +316,8 @@ export async function getEDA(): Promise<EDAResponse> {
  *
  * The FN/FP costs are sent to the backend, which re-evaluates the stored
  * out-of-fold validation predictions at every threshold and returns exact
- * confusion-matrix costs. This is what makes the cost inputs actually matter:
- * nothing about the curve is computed on the client.
+ * confusion-matrix costs. The pages compute the same curve in the browser
+ * (src/lib/costCurve.ts) and use this only when a result has no predictions.
  */
 export async function getThresholdCurve(
   costFn?: number,
