@@ -90,13 +90,13 @@ rupees). Earlier revisions of this README priced the same test results at the ol
 ### Interactive cost curve (dashboard)
 
 The dashboard's **Cost vs Threshold** chart (Threshold Optimization and Business
-Analysis pages) is computed by the backend, not the browser. For the selected
-model, the backend evaluates an **exact confusion matrix at 99 thresholds** over
-its **out-of-fold validation predictions** and returns the curve
-(`GET /threshold-curve?cost_fn=&cost_fp=`). The FN/FP cost inputs on the Settings
-page are sent with that request, so changing them recomputes the curve
-server-side — no retraining, and nothing about the curve is synthesised on the
-client.
+Analysis pages) is an **exact confusion matrix at 99 thresholds** over the selected
+model's **out-of-fold validation predictions**, which ship with the results. The browser
+computes it (`src/lib/costCurve.ts`), so the pages work while the API sleeps, and changing
+the FN/FP costs on the Settings page recomputes it with no retraining. Python stays the
+reference: CI compares the browser with values from `cost_threshold_curve()`
+(`src/lib/costCurve.test.ts`, `tests/test_cost_parity.py`). `GET /threshold-curve` still
+returns the same curve for API users.
 
 > An earlier version of the dashboard faked this chart: it extrapolated the whole
 > curve from a single confusion matrix with a sigmoid/exponential ramp, and the

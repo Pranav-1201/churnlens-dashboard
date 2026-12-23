@@ -69,3 +69,8 @@ Why: `data/telco_churn.csv` has the same git blob hash (`3de7a612`) as the file 
 
 **DEC-018 — Keep the ANN and Optuna pages, built only from recorded files** (2026-12-23, recorded by `claude-opus-5-6`). Resolves the condition in DEC-014.
 Why: both real histories could be exported (`src/data/ann_history.json`, `src/data/optuna_history.json`). The Optuna file is parsed from the notebook's saved output and a test compares it with a fresh export.
+
+**DEC-019 — The browser computes the cost and sensitivity curves; Python stays the reference, checked through a generated file** (2026-12-23, recorded by `claude-opus-5-6`). Implements the guard in DEC-011.
+How: `src/lib/costCurve.ts` ports both functions. `backend/export_cost_parity.py` writes `tests/fixtures/cost_parity.json`; pytest fails when that file is stale and vitest fails when the browser differs from it, so neither side needs the other's runtime. The API endpoints remain, and the hooks call them only for a result without predictions.
+Evidence: four deliberately wrong ports (`>` for `>=`, naive rounding, rounded cost, last tie wins) each failed the parity test.
+Known limit: the snapshot stores predictions rounded to 6 decimals but its shipped curve was computed before rounding, so one point (threshold 0.33) differs by one false alarm. The API has the same difference. Compute both from the same values at the Phase 4 retrain. After any retrain, run the export script again.
