@@ -117,6 +117,19 @@ test.describe("with the keyboard on a phone", () => {
   });
 });
 
+test.describe("scoring on a small phone", () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test("brings the new probability onto the screen", async ({ page }) => {
+    await open(page, "/customer");
+    await page.getByLabel("Months as a customer").fill("3");
+    const reply = page.waitForResponse((r) => r.url().endsWith("/predict") && r.request().method() === "POST");
+    await page.getByRole("button", { name: "Score this customer" }).click();
+    const { probability } = await (await reply).json();
+    await expect(page.getByText(`${(probability * 100).toFixed(1)}%`)).toBeInViewport();
+  });
+});
+
 test.describe("for a visitor whose system is dark", () => {
   test.use({ colorScheme: "dark" });
 
