@@ -157,6 +157,12 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 
 ## 9. Session log (5-line handoff per session; newest first)
 
+**2026-12-24 — model: `claude-opus-5-6` (Claude Code). Roadmap Phase 5 on `phase-5/redesign` (PR #30, stacked on PR #26).**
+- Did: replaced the 23 pages by six (DEC-024), with a design system, inputs in the address, redirects for the old addresses, strict type checks, a layout test at five widths and a 300 kB limit in CI. PR #27 to #29 (dependency updates) are merged.
+- Left: the maintainer's review of PR #26, then #30. An accessibility checker (axe) needs approval as a new development package. Phase 6 needs the LinkedIn and résumé addresses for the About page.
+- Watch out: merge #26 before #30. Sections 0 to 8 above describe the first interface. The local `venv` still has the Python packages from before PR #28; run `venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt`.
+- Pictures of every page at every width come with each CI run (artifact `playwright-results`). Look at them after a visual change; the tests cannot see ugliness.
+
 **2026-12-23 (later) — model: `claude-opus-5-6` (Claude Code). Roadmap Phase 4: calibrated probabilities, expected profit, logistic regression (DEC-021 to DEC-023).**
 - Did: PR #24 (calibration and decision modules) and PR #25 (pipeline) are merged. Branch `phase-4/switch` holds the retrained model, the results, the profit pages, the browser port with its parity test, and the README; its pull request (#26) waits for the maintainer's review, because it changes the deployed model and every headline number.
 - Gates this session: pytest 190 passed, 1 deselected; vitest 55 passed in 8 files; `tsc` 0 errors; `eslint src` 0 errors, 7 warnings. `e2e` runs in CI only.
