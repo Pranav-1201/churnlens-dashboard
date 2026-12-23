@@ -3,7 +3,7 @@
 # Every value here was previously a literal in churn_intel/config.py, or inline
 # in pipeline.py / seed_demo_run.py / export_ann_history.py / main.py. Changing
 # a value changes model training or the published profit figures — see the README's
-# "Cost-Sensitive Learning" section for what the cost assumptions mean.
+# "The decision" section for what the assumptions mean.
 #
 # Loaded at import by churn_intel.config. Override this file's location with the
 # CHURN_CONFIG environment variable. A missing file, a missing key, or a

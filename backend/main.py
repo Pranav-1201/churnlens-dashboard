@@ -18,11 +18,10 @@ import traceback
 import sys
 from datetime import datetime, timezone
 
-import numpy as np
 import pandas as pd
 import sklearn
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 

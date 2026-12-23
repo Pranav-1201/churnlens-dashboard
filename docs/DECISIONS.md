@@ -74,6 +74,7 @@ Why: both real histories could be exported (`src/data/ann_history.json`, `src/da
 How: `src/lib/costCurve.ts` ports both functions. `backend/export_cost_parity.py` writes `tests/fixtures/cost_parity.json`; pytest fails when that file is stale and vitest fails when the browser differs from it, so neither side needs the other's runtime. The API endpoints remain, and the hooks call them only for a result without predictions.
 Evidence: four deliberately wrong ports (`>` for `>=`, naive rounding, rounded cost, last tie wins) each failed the parity test.
 Known limit: the snapshot stores predictions rounded to 6 decimals but its shipped curve was computed before rounding, so one point (threshold 0.33) differs by one false alarm. The API has the same difference. Compute both from the same values at the Phase 4 retrain. After any retrain, run the export script again.
+Update (DEC-023): the cost curves are gone. The same guard now covers the profit model: `src/lib/decision.ts`, `backend/export_decision_parity.py`, `tests/fixtures/decision_parity.json`.
 
 **DEC-020 — The API limits requests and body size itself, in one small middleware without a new dependency** (2026-12-23, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
 Why: the API will run on a free instance with little memory. FastAPI reads a request body before it checks read-only mode or the API key, so a large request could exhaust memory even where uploads are refused.
@@ -94,3 +95,10 @@ Threshold: the break-even probability `offer_cost / (save_rate * value)`, moved 
 Costs: derived from the training split only.
 Expectation, stated in advance: logistic regression may replace CatBoost. That would be a valid result, not a regression to repair.
 Test set: scored for the selected model only. The same held-out rows were also scored in earlier runs, so the test figures are a check, not a fresh confirmation.
+
+**DEC-023 — Logistic regression replaces CatBoost, and the site moves from cost to expected profit** (2026-12-23, recorded by `claude-opus-5-6`). The result of applying DEC-022; proposed, accepted when its pull request is merged.
+Result, over 5 repeats of 5-fold cross-validation: Logistic Regression log loss 0.4138 ± 0.0108, Stacked Model 0.4146 ± 0.0107, CatBoost 0.4172 ± 0.0107. Logistic regression has the lowest mean and is also the simplest, so the tie rule did not have to decide. The gaps are well inside one standard deviation: this does not show that it is better, only that nothing shows the others to be.
+Calibration: the largest gap over ten groups of held-out-fold customers is 0.018 (0.260 before calibration), inside the roadmap's limit of 0.05. On the 1,409 test customers it is 0.061. That is above 0.05, with about 140 customers per group, where sampling alone moves an observed rate by up to about 0.04 (one standard error).
+Decision: threshold 0.18; 51.8% contacted, 88.6% of churners reached, profit 177,168 (95% 164,917 to 190,217) against 108,576 for contacting everybody. Before (DEC-016): 74.2% of test customers flagged.
+Also changed: explanations are summed over the one-hot columns of each feature, which is exact because SHAP values add up; `/threshold-curve` and `/cost-sensitivity` are removed, because the browser computes the figures; a `last_run.json` in the old format is ignored.
+Rollback: revert the switch-over merge. The artifact, the results, the parity file and the README belong together.

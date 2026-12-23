@@ -1,6 +1,6 @@
 # ChurnLens — Execution flow (how a request actually travels)
 
-Last verified against the code: 2026-09-29 (commit `8155402b`). Use this to find which files a change touches.
+Last verified against the code: 2026-12-23 (branch `phase-4/switch`). Use this to find which files a change touches.
 
 ## 1. `POST /predict` (the hot path, ~70 ms warm)
 
@@ -9,13 +9,14 @@ client JSON
   -> main.py:predict()                       validates with schemas.CustomerInput (422 on bad enum/range)
   -> inference.predict(request.dict())
        -> artifacts.load_artifact()          first call unpickles models/churn_model.pkl, then cached
-       -> pipeline.predict_proba(DataFrame)  Pipeline: engineer_features -> stringify -> CatBoost
+       -> pipeline.predict_proba(DataFrame)  Pipeline: engineer_features -> one-hot + scale -> LogisticRegression
+       -> inference.calibrated(...)          raw score -> probability, with the artifact's own calibration
        -> risk_level(prob, threshold)        bands derived from the locked threshold
-       -> get_shap_values(...)               CatBoost ShapValues; returns None (never fake) on failure
+       -> get_shap_values(...)               exact linear SHAP in log-odds, added up per original feature; None (never fake) on failure
   <- PredictionResponse {probability, prediction, risk_level, threshold_used, shap_values}
 ```
 
-Note: `probability` is the model's raw score (trained with class weights), not a calibrated churn rate.
+Note: `probability` is calibrated. The SHAP values explain the score before calibration.
 
 ## 2. `POST /run-pipeline` (training job, minutes and GBs of RAM)
 
@@ -24,22 +25,22 @@ main.py:run_pipeline_endpoint  (X-API-Key checked by auth.require_api_key when C
   -> read CSV (demo file from config.yaml or upload) -> schemas.validate_training_frame (422)
   -> jobs.create_job() -> BackgroundTasks -> main._run_pipeline_job(job_id, df)
        -> pipeline.run_pipeline(df, progress_callback)
-            costs.derive_costs -> data.compute_eda_summary -> data.clean_data
-            train_test_split (stratified) -> StratifiedKFold OOF per model (modeling._run_model)
-            select lowest OOF cost -> evaluate test set ONCE -> SHAP -> results dict
+            data.compute_eda_summary -> data.clean_data
+            train_test_split (stratified) -> costs.derive_costs (training rows) -> StratifiedKFold OOF per model (modeling.validate_model)
+            modeling.select_model (DEC-022) -> break-even threshold -> evaluate test set ONCE -> SHAP -> results dict
        -> _last_results = results ; models/last_run.json written ; jobs.mark_complete
 client polls GET /pipeline-status/{job_id}, then GET /results/{job_id}
 ```
 
 ## 3. Dashboard read path
 
-`/metrics`, `/eda`, `/shap/{i}`, `/shap-global`, `/threshold-curve`, `/cost-sensitivity` all read `_last_results` (module-level dict in `main.py`, loaded from `models/last_run.json` at import). With no previous run they return 404/204 — the dashboard then shows its empty state.
+`/metrics`, `/eda`, `/shap/{i}`, `/shap-global` all read `_last_results` (module-level dict in `main.py`, loaded at import from `models/last_run.json` if its format is current, else from `models/results_snapshot.json`). With no previous run they return 404/204 — the dashboard then shows its empty state.
 
-The threshold and business pages do not wait for the API: `useThresholdCurve` and `useCostSensitivity` compute their curves in the browser with `src/lib/costCurve.ts` from the predictions in the loaded results. A change to `costs.py` therefore also touches `costCurve.ts` and `tests/fixtures/cost_parity.json` (run `python backend/export_cost_parity.py`).
+The threshold and business pages do not wait for the API: `useDecision` computes their figures in the browser with `src/lib/decision.ts` from the predictions in the loaded results. A change to `decision.py` therefore also touches `decision.ts` and `tests/fixtures/decision_parity.json` (run `python backend/export_decision_parity.py`, also after every retrain).
 
 ## 4. Offline training
 
-`python backend/train.py` -> `pipeline.run_pipeline(..., artifact_path=...)` -> `artifacts.save_artifact` writes `models/churn_model.pkl` with metadata (`model_name`, `threshold`, `feature_names`, `trained_at`, `git_commit`, `sklearn_version`, `cost_fn`, `cost_fp`, `final_evaluation`).
+`python backend/train.py` -> `pipeline.run_pipeline(..., artifact_path=...)` -> `artifacts.save_artifact` writes `models/churn_model.pkl` with metadata (`model_name`, `threshold`, `feature_names`, `trained_at`, `git_commit`, `sklearn_version`, `cost_fn`, `cost_fp`, `save_rate`, `calibration`, `final_evaluation`).
 
 ## 5. Frontend data flow
 
