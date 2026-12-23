@@ -151,6 +151,17 @@ def test_repeats_and_test_scores(run):
     assert np.sum(matrix) == results["dataset_info"]["test_size"]
 
 
+def test_repeated_row_labels_do_not_multiply_rows(frame, monkeypatch):
+    """pandas takes the first column as labels when a CSV has more values than headers."""
+    monkeypatch.setattr(pipeline, "build_model_zoo", small_zoo)
+    repeated = frame.head(300).copy()
+    expected = pipeline.run_pipeline(repeated)
+    repeated.index = [0] * len(repeated)
+    results = pipeline.run_pipeline(repeated)
+    assert results["dataset_info"] == expected["dataset_info"]
+    assert results["cost_derivation"] == expected["cost_derivation"]
+
+
 def _model(name, mean, std=0.01):
     return {"name": name, "log_loss_mean": mean, "log_loss_std": std}
 

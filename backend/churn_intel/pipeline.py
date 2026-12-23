@@ -116,6 +116,8 @@ def run_pipeline(
             progress_callback(pct, msg)
 
     results = {}
+    # Rows are looked up by label below, so every label has to be unique.
+    df = df.reset_index(drop=True)
 
     try:
         progress(5, "Computing EDA summary")
