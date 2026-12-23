@@ -124,3 +124,24 @@ def test_bootstrap_reports_when_nothing_pays():
     out = bootstrap_decision([1, 0, 1], [0.9, 0.2, 0.8], 100, 90, 0.5, 0.5, n_boot=20)
     assert out["best_threshold"] is None
     assert out["contact_nobody_share"] == 1
+
+
+def test_profit_range_agrees_with_resampling():
+    rng = np.random.default_rng(0)
+    p = rng.beta(1, 3, 4000)
+    y = (rng.random(4000) < p).astype(int)
+    row = decision.profit_curve(y, p, 700, 40, 0.3, [0.19])[0]
+    low, high = decision.profit_range(row, len(y), 700, 40, 0.3)
+    boot = decision.bootstrap_decision(y, p, 700, 40, 0.3, 0.19, n_boot=2000)["profit"]
+    assert low < row["profit"] < high
+    assert (high - low) == pytest.approx(boot[1] - boot[0], rel=0.08)
+    assert (low + high) / 2 == pytest.approx(sum(boot) / 2, rel=0.02)
+
+
+def test_profit_range_by_hand_and_when_nobody_is_contacted():
+    # Four customers earning +20, -10, 0 and 0: total 10, squares 500, spread sqrt(500 - 25).
+    row = {"tp": 1, "fp": 1, "profit": 10.0}
+    low, high = decision.profit_range(row, 4, 100, 10, 0.3)
+    assert high - 10 == pytest.approx(1.959964 * 475 ** 0.5, rel=1e-6)
+    assert 10 - low == pytest.approx(high - 10)
+    assert decision.profit_range({"tp": 0, "fp": 0, "profit": 0.0}, 4, 100, 10, 0.3) == [0.0, 0.0]

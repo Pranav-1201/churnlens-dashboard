@@ -21,6 +21,8 @@ import numpy as np
 
 from .config import RANDOM_STATE, THRESHOLD_GRID
 
+Z95 = 1.959963984540054  # two-sided 95% point of the normal distribution
+
 
 def _check_economics(value, offer_cost, save_rate):
     if not (math.isfinite(value) and value >= 0):
@@ -124,6 +126,22 @@ def baselines(y_true, value, offer_cost, save_rate) -> dict:
         "contact_nobody": 0.0,
         "contact_everybody": float(y.sum() * save_rate * value - len(y) * offer_cost),
     }
+
+
+def profit_range(row, customers, value, offer_cost, save_rate) -> list[float]:
+    """95% range of the profit in one `profit_curve` row, without resampling.
+
+    Every customer adds one of three amounts: `save_rate * value - offer_cost` (a contacted
+    churner), `-offer_cost` (a contacted loyal customer) or 0. The counts therefore fix the
+    spread of the total, and the normal approximation gives the range. It answers the same
+    question as `bootstrap_decision`, fast enough to follow a visitor's inputs, and leaves
+    out the same thing: refitting the model or the calibration would widen it.
+    """
+    _check_economics(value, offer_cost, save_rate)
+    kept = save_rate * value - offer_cost
+    squares = row["tp"] * kept * kept + row["fp"] * offer_cost * offer_cost
+    spread = math.sqrt(max(0.0, squares - row["profit"] * row["profit"] / customers))
+    return [row["profit"] - Z95 * spread, row["profit"] + Z95 * spread]
 
 
 def bootstrap_decision(y_true, y_prob, value, offer_cost, save_rate, threshold,

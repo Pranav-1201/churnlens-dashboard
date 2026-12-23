@@ -21,6 +21,7 @@ from churn_intel.decision import (
     choose_threshold,
     locked_threshold,
     profit_curve,
+    profit_range,
 )
 from churn_intel.pipeline import SAVE_RATES, save_rate_sweep
 
@@ -43,6 +44,8 @@ NO_CHURNERS = {"y_true": [0, 0, 0], "probs": [0.2, 0.5, 0.8]}
 def build_case(name, source, data, value, offer_cost, save_rate, max_contacts) -> dict:
     y, p = data["y_true"], data["probs"]
     curve = profit_curve(y, p, value, offer_cost, save_rate)
+    locked = profit_curve(y, p, value, offer_cost, save_rate,
+                          [locked_threshold(value, offer_cost, save_rate)])[0]
     line = break_even_threshold(value, offer_cost, save_rate)
     best = choose_threshold(curve)
     limited = choose_threshold(curve, max_contacts=max_contacts)
@@ -60,6 +63,7 @@ def build_case(name, source, data, value, offer_cost, save_rate, max_contacts) -
         "best": best and best["threshold"],
         "best_within_budget": limited and limited["threshold"],
         "contact_everybody": baselines(y, value, offer_cost, save_rate)["contact_everybody"],
+        "locked_range": profit_range(locked, len(y), value, offer_cost, save_rate),
         "sweep": save_rate_sweep(y, p, value, offer_cost),
     }
 
