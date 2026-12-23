@@ -163,6 +163,8 @@ Every environment variable the code reads (checked in source 2026-09-29):
 | `CHURNLENS_READ_ONLY` | `backend/churn_intel/settings.py` | `1`/`0`. When on, `/run-pipeline` and `/upload` answer 403. Unset: on exactly when `CHURNLENS_ENV=production`. |
 | `CORS_ORIGINS` | `backend/churn_intel/settings.py` | Comma-separated browser origins allowed to call the API (the deployed frontend's origin). `*` is refused at startup. Default: the local dev and docker-compose frontends. |
 | `CHURNLENS_MAX_UPLOAD_BYTES` | `backend/churn_intel/settings.py` | Cap for uploaded CSVs; over it answers 413. Default 10,000,000. |
+| `CHURNLENS_RATE_LIMIT_PER_MINUTE` | `backend/churn_intel/settings.py` | Requests allowed per client per minute; over it answers 429. `0` = off. Default 120 in production, off otherwise. `/livez` and `/health` are never limited. |
+| `CHURNLENS_TRUSTED_PROXIES` | `backend/churn_intel/settings.py` | Number of the host's proxies that append to `X-Forwarded-For`. Default 0. **Set it on any host with a proxy**, or all visitors share one allowance; set too high, callers can forge their address. Check it on the live preview. |
 | `VITE_API_BASE_URL` | `src/services/api.ts` | API base URL, baked into the frontend bundle at build time (default `http://localhost:8000`). |
 | `VITE_API_URL` | `src/services/api.ts` | Alias read before `VITE_API_BASE_URL`; normally unset. |
 

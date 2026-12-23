@@ -10,7 +10,7 @@ ChurnLens has a sound model pipeline and an interface that is not yet a product.
 
 Strengths: model and threshold are chosen on out-of-fold predictions, training and serving share one pipeline object, the cost curves are real, and the backend suite runs in CI (114 tests passed on the Phase C branch, RAN).
 
-Phases A (CI foundation), B (deploy blockers), C (honesty fixes) and 1 (production shows the product, PR #18) are merged. Phase 2 (remaining honesty) was finished on 2026-12-23 (PR #21). Row 2b was built the same day on `phase-2b/browser-cost-curves`.
+Phases A (CI foundation), B (deploy blockers), C (honesty fixes) and 1 (production shows the product, PR #18) are merged. Phase 2 (remaining honesty) was finished on 2026-12-23 (PR #21). Row 2b was built the same day (PR #22). Phase 3 has its rate limiting and response hardening (DEC-020); the deployment itself waits for the hosting accounts.
 
 What holds it back:
 
