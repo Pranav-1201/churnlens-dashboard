@@ -44,6 +44,7 @@ def _valid_config() -> dict:
             "gross_margin": 0.30,
             "retention_discount": 0.20,
             "offer_duration_months": 3,
+            "save_rate": 0.30,
         },
         "thresholds": {
             "grid": {"start": 0.01, "stop": 1.00, "step": 0.01},

@@ -87,3 +87,10 @@ Evidence, on the shipped CatBoost validation predictions with ten equal-count bi
 Consequence: with a value of 730 and an offer cost of 39, the share of customers worth contacting is 50.6% if 3 offers in 10 work and 74.3% if every offer works. The figure of 74% follows from the assumption, not from a fault in the model.
 Known limits: the intervals leave out refitting the model and the calibration, and the two costs still come from the whole dataset rather than the training split.
 Decided by the maintainer (2026-12-23): the site starts at 30%, labelled as an example assumption that was not measured; visitors can change it.
+
+**DEC-022 — How the Phase 4 retrain chooses the model and the threshold** (2026-12-23, recorded by `claude-opus-5-6`). Written before the training run, so that its results cannot steer the rules. The maintainer delegated the choice.
+Model: rank by log loss of cross-calibrated out-of-fold probabilities, over repeated stratified cross-validation on the training split. Log loss is used because it measures the probabilities the decision needs and does not depend on the assumed success rate. Every model whose mean is within one standard deviation (across folds) of the best mean counts as equally good; of those, the simplest is deployed. Order, simplest first: Logistic Regression, Decision Tree, Random Forest, LightGBM, XGBoost (Calibrated), CatBoost, Stacked Model.
+Threshold: the break-even probability `offer_cost / (save_rate * value)`, moved to the nearest point of the 0.01 grid. It is not searched for, so it cannot be overfitted. The empirical best threshold is reported beside it.
+Costs: derived from the training split only.
+Expectation, stated in advance: logistic regression may replace CatBoost. That would be a valid result, not a regression to repair.
+Test set: scored for the selected model only. The same held-out rows were also scored in earlier runs, so the test figures are a check, not a fresh confirmation.

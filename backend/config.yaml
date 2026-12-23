@@ -23,6 +23,10 @@ costs:
   gross_margin: 0.30           # a missed churner loses margin, not gross revenue
   retention_discount: 0.20     # a retention offer is ~20% off ...
   offer_duration_months: 3     #   ... for ~3 months
+  # Share of offers that keep a customer who was about to leave. An EXAMPLE
+  # ASSUMPTION, not a measurement: nothing in the dataset supports any value
+  # (DEC-021). It sets the deployed contact threshold; visitors can change it.
+  save_rate: 0.30
 
 thresholds:
   # Grid for the published cost-vs-threshold curve: 0.01..0.99, i.e. 99 points.

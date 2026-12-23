@@ -15,16 +15,14 @@ import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import RandomForestClassifier, StackingClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (
-    accuracy_score, average_precision_score, confusion_matrix, roc_auc_score,
-)
+from sklearn.metrics import log_loss, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 
-from .config import COST_FN, COST_FP, RANDOM_STATE
-from .costs import find_best_threshold
+from .calibration import cross_calibrate
+from .config import N_SPLITS, RANDOM_STATE
 from .features import build_catboost_pipeline, build_model_pipeline, feature_names_of
 
 # shap is imported lazily inside _get_explainer so that importing this module —
@@ -78,37 +76,38 @@ def oof_probabilities(builder: Callable[[], Pipeline], X: pd.DataFrame, y: np.nd
     return oof, fold_aucs
 
 
-def _run_model(name, builder, X_train, y_train, X_test, y_test, skf,
-               cost_fn=COST_FN, cost_fp=COST_FP):
-    """Validate (OOF), fit on the full training split, report test metrics.
+def validate_model(builder, X_train, y_train, n_repeats=1) -> dict:
+    """Repeated out-of-fold validation of one model on the training split.
 
-    'cost' and 'threshold' come from validation (OOF) — they are what model
-    selection uses. Test-set numbers are for reporting only.
+    Returns the per-fold ROC-AUC and calibrated log loss of every repeat, and the raw
+    and calibrated out-of-fold scores of the first repeat, which the curves use.
     """
-    oof, fold_aucs = oof_probabilities(builder, X_train, y_train, skf)
-    threshold, val_cost = find_best_threshold(y_train, oof, cost_fn, cost_fp)
+    aucs, losses, first = [], [], None
+    for r in range(n_repeats):
+        skf = StratifiedKFold(n_splits=N_SPLITS, shuffle=True, random_state=RANDOM_STATE + r)
+        raw, fold_aucs = oof_probabilities(builder, X_train, y_train, skf)
+        # Rounded once, here: the results ship 6 decimals, and everything computed
+        # from them must match what the browser computes from the shipped values.
+        probs = np.round(cross_calibrate(raw, y_train), 6)
+        aucs += fold_aucs
+        losses += [float(log_loss(y_train[va], np.clip(probs[va], 1e-6, 1 - 1e-6), labels=[0, 1]))
+                   for _, va in skf.split(X_train, y_train)]
+        if first is None:
+            first = (raw, probs)
+    return {"raw": first[0], "probs": first[1], "aucs": aucs, "log_losses": losses}
 
-    pipeline = builder()
-    pipeline.fit(X_train, y_train)
-    probs_test = pipeline.predict_proba(X_test)[:, 1]
 
-    y_pred_default = (probs_test >= 0.5).astype(int)
-    return {
-        "name": name,
-        "accuracy": round(accuracy_score(y_test, y_pred_default), 4),
-        "roc_auc": round(roc_auc_score(y_test, probs_test), 4),
-        "pr_auc": round(average_precision_score(y_test, probs_test), 4),
-        "cost": int(val_cost),
-        "threshold": round(float(threshold), 4),
-        "cost_basis": "validation_oof",
-        "confusion_matrix": confusion_matrix(y_test, y_pred_default).tolist(),
-        "cv_scores": [round(s, 4) for s in fold_aucs],
-        "cv_mean": round(float(np.mean(fold_aucs)), 4),
-        "cv_std": round(float(np.std(fold_aucs)), 4),
-        "_model_obj": pipeline,
-        "_probs_test": probs_test,
-        "_oof_probs": oof,
-    }
+#: Simplest first. Ties within the noise go to the simplest model (DEC-022).
+SIMPLICITY_ORDER = ["Logistic Regression", "Decision Tree", "Random Forest", "LightGBM",
+                    "XGBoost (Calibrated)", "CatBoost", "Stacked Model"]
+
+
+def select_model(models: list[dict]) -> dict:
+    """The simplest model whose mean log loss is within one standard deviation of the best."""
+    best = min(models, key=lambda m: m["log_loss_mean"])
+    limit = best["log_loss_mean"] + best["log_loss_std"]
+    close = [m for m in models if m["log_loss_mean"] <= limit]
+    return min(close, key=lambda m: SIMPLICITY_ORDER.index(m["name"]))
 
 
 # ── Model zoo ────────────────────────────────────────────────────────────────
@@ -203,8 +202,6 @@ def _get_explainer(model, X_background):
     (inputs are already encoded)."""
     import shap  # lazy: only imported when SHAP is actually computed
 
-    if isinstance(model, LogisticRegression):
-        return shap.LinearExplainer(model, X_background)
     if isinstance(model, (RandomForestClassifier, DecisionTreeClassifier)):
         return shap.TreeExplainer(model)
     if HAS_XGB and isinstance(model, XGBClassifier):
@@ -215,9 +212,24 @@ def _get_explainer(model, X_background):
     return shap.KernelExplainer(lambda x: model.predict_proba(x)[:, 1], bg)
 
 
-def _shap_matrix(best_pipeline: Pipeline, X_test_raw: pd.DataFrame, max_rows: int):
+def shap_values_of(model, X_enc, X_background):
+    """SHAP values (rows x features) of an estimator on encoded inputs."""
+    if isinstance(model, LogisticRegression):
+        # Exact for a linear model, in log-odds, and the same as shap.LinearExplainer:
+        # how far the customer is from the average, times the coefficient.
+        return (X_enc - X_background.mean(axis=0)) * model.coef_[0]
+    vals = _get_explainer(model, X_background).shap_values(X_enc)
+    if isinstance(vals, list):  # older SHAP binary-classification format
+        vals = vals[1]
+    vals = np.asarray(vals)
+    return vals[:, :, 1] if vals.ndim == 3 else vals  # (n, features, classes)
+
+
+def _shap_matrix(best_pipeline: Pipeline, X_test_raw: pd.DataFrame, max_rows: int,
+                 X_background_raw: pd.DataFrame):
     """SHAP values (n_rows x n_features) for the pipeline's final estimator,
-    computed in its own encoded feature space. Returns (matrix, feature_names)."""
+    computed in its own encoded feature space. The background is training rows, the
+    same ones single-customer scoring uses. Returns (matrix, feature_names)."""
     prep = Pipeline(best_pipeline.steps[:-1])
     model = best_pipeline.named_steps["model"]
     transformed = prep.transform(X_test_raw.iloc[:max_rows])
@@ -229,11 +241,5 @@ def _shap_matrix(best_pipeline: Pipeline, X_test_raw: pd.DataFrame, max_rows: in
         return vals[:, :-1], [str(c).replace(" ", "_") for c in transformed.columns]
 
     X_enc = np.asarray(transformed, dtype=float)
-    explainer = _get_explainer(model, X_enc)
-    vals = explainer.shap_values(X_enc)
-    if isinstance(vals, list):  # older SHAP binary-classification format
-        vals = vals[1]
-    vals = np.asarray(vals)
-    if vals.ndim == 3:  # (n, features, classes)
-        vals = vals[:, :, 1]
-    return vals, feature_names_of(best_pipeline)
+    background = np.asarray(prep.transform(X_background_raw), dtype=float)
+    return shap_values_of(model, X_enc, background), feature_names_of(best_pipeline)

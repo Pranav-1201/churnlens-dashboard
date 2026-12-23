@@ -52,6 +52,19 @@ def break_even_threshold(value, offer_cost, save_rate) -> float:
     return offer_cost / gain
 
 
+def locked_threshold(value, offer_cost, save_rate, grid=None) -> float:
+    """The break-even probability moved to the nearest grid point (DEC-022).
+
+    1.0, which no calibrated probability reaches, when no customer is worth
+    contacting.
+    """
+    grid = THRESHOLD_GRID if grid is None else np.asarray(grid, dtype=float)
+    line = break_even_threshold(value, offer_cost, save_rate)
+    if line > grid[-1]:
+        return 1.0
+    return float(grid[int(np.argmin(np.abs(grid - line)))])
+
+
 def _counts(y, p, grid):
     """(tp, contacted) at every grid threshold, contacting where p >= t."""
     reached = np.searchsorted(grid, p, side="right")  # grid points at or below p

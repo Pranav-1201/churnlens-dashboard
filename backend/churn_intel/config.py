@@ -161,6 +161,7 @@ def load_config(path: str | os.PathLike[str] | None = None) -> dict:
             "offer_duration_months": _number(
                 costs, "offer_duration_months", "costs", source, integer=True
             ),
+            "save_rate": _number(costs, "save_rate", "costs", source),
         },
         "thresholds": {
             # Rounded to 2 decimals, preserving the original expression
@@ -196,6 +197,10 @@ COST_FP: int = CONFIG["costs"]["cost_fp"]
 GROSS_MARGIN: float = CONFIG["costs"]["gross_margin"]
 RETENTION_DISCOUNT: float = CONFIG["costs"]["retention_discount"]
 OFFER_DURATION_MONTHS: int = CONFIG["costs"]["offer_duration_months"]
+
+#: Assumed offer success rate for a pipeline run (DEC-021). Only pipeline.run_pipeline
+#: may use it as a default; the functions in decision.py make the caller state it.
+SAVE_RATE: float = CONFIG["costs"]["save_rate"]
 
 # ── Thresholds ───────────────────────────────────────────────────────────────
 #: Shared grid for the published cost-vs-threshold curve (0.01..0.99, step 0.01).

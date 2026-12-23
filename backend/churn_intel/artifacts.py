@@ -6,6 +6,7 @@ Artifact format (written by save_artifact / train.py):
      "metadata": {model_name, feature_names, trained_at, git_commit, ...}}
 """
 
+import json
 import logging
 import os
 import pickle
@@ -68,6 +69,14 @@ def save_artifact(path, pipeline, threshold, metadata):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "wb") as f:
         pickle.dump({"pipeline": pipeline, "threshold": float(threshold), "metadata": metadata}, f)
+
+
+def save_results(path, results):
+    """Write a run's results as strict JSON: a browser cannot parse NaN or Infinity,
+    and an unexpected type should stop the export instead of becoming a string."""
+    text = json.dumps(results, allow_nan=False)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
 
 
 def _git_commit() -> str:

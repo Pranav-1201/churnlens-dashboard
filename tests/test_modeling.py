@@ -6,8 +6,10 @@ rejects CatBoostClassifier). These tests only BUILD models — nothing is traine
 so they stay in the fast suite.
 """
 
+import numpy as np
 import pytest
 from sklearn.exceptions import NotFittedError
+from sklearn.linear_model import LogisticRegression
 from sklearn.utils.validation import check_is_fitted
 
 from churn_intel import modeling
@@ -70,3 +72,23 @@ def test_catboost_receives_categorical_columns_and_class_weights(zoo):
     params = builder().steps[-1][1].get_params()
     assert params["cat_features"] == CAT_COLS
     assert params["class_weights"] == [1, SCALE_POS_WEIGHT]
+
+
+def test_linear_shap_values_match_the_shap_package():
+    """Runs where shap loads (CI); Windows application control can block it."""
+    shap = pytest.importorskip("shap", exc_type=ImportError)
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(300, 5))
+    model = LogisticRegression().fit(X, (X[:, 0] + rng.normal(size=300) > 0).astype(int))
+    ours = modeling.shap_values_of(model, X[:20], X[100:200])
+    theirs = shap.LinearExplainer(model, X[100:200]).shap_values(X[:20])
+    np.testing.assert_allclose(ours, theirs, atol=1e-8)
+
+
+def test_linear_shap_values_add_up_to_the_score():
+    rng = np.random.default_rng(1)
+    X = rng.normal(size=(200, 4))
+    model = LogisticRegression().fit(X, (X[:, 1] > 0).astype(int))
+    vals = modeling.shap_values_of(model, X[:10], X[50:150])
+    base = model.decision_function(X[50:150]).mean()
+    np.testing.assert_allclose(vals.sum(axis=1) + base, model.decision_function(X[:10]))
