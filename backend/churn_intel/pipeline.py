@@ -37,12 +37,7 @@ from sklearn.pipeline import Pipeline
 from .artifacts import _git_commit, save_artifact
 from .calibration import apply_logistic, logistic_params, reliability
 from .config import RANDOM_STATE, SAVE_RATE, TEST_SIZE
-from .costs import (
-    business_cost,
-    cost_sensitivity_curve,
-    cost_threshold_curve,
-    derive_costs,
-)
+from .costs import derive_costs
 from .data import clean_data, compute_eda_summary
 from .decision import (
     baselines,
@@ -52,7 +47,7 @@ from .decision import (
     locked_threshold,
     profit_curve,
 )
-from .features import engineer_features, feature_names_of, risk_level
+from .features import engineer_features, feature_names_of, risk_level, source_features_of
 from .modeling import _shap_matrix, build_model_zoo, select_model, validate_model
 
 logger = logging.getLogger(__name__)
@@ -67,16 +62,23 @@ def _thin(columns: dict, max_points: int = 200) -> list[dict]:
     return [{k: round(float(v[i]), 4) for k, v in columns.items()} for i in keep]
 
 
+def save_rate_sweep(y, probs, value, offer_cost) -> list[dict]:
+    """What the decision would be if a different share of offers worked."""
+    rows = []
+    for s in SAVE_RATES:
+        t = locked_threshold(value, offer_cost, s)
+        rows.append({
+            "save_rate": s,
+            **profit_curve(y, probs, value, offer_cost, s, grid=[t])[0],
+            "contact_everybody": baselines(y, value, offer_cost, s)["contact_everybody"],
+        })
+    return rows
+
+
 def _decision_report(y, probs, value, offer_cost, save_rate, threshold) -> dict:
     """What the decision model says about the validation customers."""
     curve = profit_curve(y, probs, value, offer_cost, save_rate)
     line = break_even_threshold(value, offer_cost, save_rate)
-    sweep = []
-    for s in SAVE_RATES:
-        t = locked_threshold(value, offer_cost, s)
-        at = profit_curve(y, probs, value, offer_cost, s, grid=[t])[0]
-        sweep.append({"save_rate": s, **at,
-                      "contact_everybody": baselines(y, value, offer_cost, s)["contact_everybody"]})
     return {
         "source": "validation_oof",
         "value": value,
@@ -91,7 +93,7 @@ def _decision_report(y, probs, value, offer_cost, save_rate, threshold) -> dict:
         "interval": bootstrap_decision(y, probs, value, offer_cost, save_rate, threshold),
         "interval_note": "Resampled customers only. Refitting the model or the calibration "
                          "would widen these ranges.",
-        "save_rate_sweep": sweep,
+        "save_rate_sweep": save_rate_sweep(y, probs, value, offer_cost),
     }
 
 
@@ -176,9 +178,7 @@ def run_pipeline(
                     "threshold": threshold,
                     "profit": round(at["profit"], 2),
                     "contacted_share": round(at["contacted_share"], 4),
-                    "cost": business_cost(y_train, (val["probs"] >= threshold).astype(int),
-                                          cost_fn, cost_fp),
-                    "cost_basis": "validation_oof",
+                    "basis": "validation_oof",
                     "log_loss_mean": round(float(np.mean(val["log_losses"])), 5),
                     "log_loss_std": round(float(np.std(val["log_losses"])), 5),
                     "cv_scores": [round(a, 4) for a in val["aucs"]],
@@ -218,9 +218,6 @@ def run_pipeline(
         # ── Final evaluation: the locked model, calibrator and threshold ─────
         probs_test_best = apply_logistic(best_model_obj.predict_proba(X_test)[:, 1], calibration)
         y_pred_final = (probs_test_best >= threshold).astype(int)
-        y_pred_default = (probs_test_best >= 0.5).astype(int)
-        test_cost = business_cost(y_test, y_pred_final, cost_fn, cost_fp)
-        test_cost_default = business_cost(y_test, y_pred_default, cost_fn, cost_fp)
         test_at = profit_curve(y_test, probs_test_best, cost_fn, cost_fp, save_rate, [threshold])[0]
 
         results["final_evaluation"] = {
@@ -234,9 +231,6 @@ def run_pipeline(
             "test_recall": round(test_at["recall"], 4),
             "test_accuracy": round(float(accuracy_score(y_test, y_pred_final)), 4),
             "test_max_calibration_gap": round(reliability(y_test, probs_test_best)["max_gap"], 4),
-            "test_cost_at_threshold": test_cost,
-            "test_cost_at_default_0_5": test_cost_default,
-            "test_savings_vs_default": test_cost_default - test_cost,
             "test_roc_auc": round(float(roc_auc_score(y_test, probs_test_best)), 4),
             "test_pr_auc": round(float(average_precision_score(y_test, probs_test_best)), 4),
             "test_confusion_matrix_at_threshold": confusion_matrix(y_test, y_pred_final).tolist(),
@@ -278,23 +272,6 @@ def run_pipeline(
         results["pr_curve"] = {"source": "validation_oof",
                                "base_rate": round(float(np.mean(y_train)), 4),
                                "points": _thin({"recall": recall, "precision": precision})}
-
-        curve = cost_threshold_curve(y_train, oof_probs, cost_fn, cost_fp)
-        results["threshold_curve"] = {
-            "source": "validation_oof",
-            "model": best["name"],
-            "cost_fn": cost_fn,
-            "cost_fp": cost_fp,
-            "curve": curve,
-            "optimal": min(curve, key=lambda row: row["cost"]),
-            "locked_threshold": threshold,
-        }
-        results["cost_sensitivity"] = {
-            "source": "validation_oof",
-            "model": best["name"],
-            "cost_fp": cost_fp,
-            "points": cost_sensitivity_curve(y_train, oof_probs, cost_fp),
-        }
 
         # ── SHAP (global + per-customer), fixed label-based attribution ─────
         progress(88, "Computing SHAP values")
@@ -339,12 +316,13 @@ def run_pipeline(
             results["customer_shap"] = []
 
         progress(97, "Finalising results")
-        results["feature_names"] = feature_names
+        # Before one-hot encoding. The artifact keeps the names of the encoded columns.
+        results["feature_names"] = list(dict.fromkeys(source_features_of(best_model_obj)))
         results["dataset_info"] = {
             "total_rows": int(len(df)),
             "train_size": int(len(X_train)),
             "test_size": int(len(X_test)),
-            "n_features": int(len(feature_names)),
+            "n_features": len(results["feature_names"]),
             "churn_rate": round(float(y_all.mean()), 4),
         }
 

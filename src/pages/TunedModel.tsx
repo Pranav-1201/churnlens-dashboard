@@ -1,15 +1,11 @@
 /**
- * TunedModel.tsx - the selected model beside the runner-up, from results.models.
- *
- * Both are compared on validation (out-of-fold) figures only, the basis they were chosen on.
- * The page used to show test accuracy and test matrices at threshold 0.5 beside validation
- * costs at tuned thresholds (roadmap Q13). Test figures for the selected model are in the
- * final summary.
+ * TunedModel.tsx - the selected model beside the runner-up, on validation (out-of-fold)
+ * figures only, the basis they were chosen on (roadmap Q13).
  */
 
 import { ChartCard, MetricCard } from "@/components/DashboardCards";
 import { usePipelineResults } from "@/hooks/usePipelineResults";
-import { usePipelineStore } from "@/stores/pipelineStore";
+import { money, percent } from "@/lib/format";
 
 function NoData() {
   return (
@@ -20,7 +16,6 @@ function NoData() {
 }
 
 export default function TunedModel() {
-  const { currency } = usePipelineStore();
   const { results, noData, isRunning } = usePipelineResults();
 
   if (noData) return <NoData />;
@@ -29,7 +24,6 @@ export default function TunedModel() {
 
   const { models } = results;
 
-  // Selected = lowest validation cost, Runner-up = second lowest
   const selected = models.find((m) => m.status === "Selected") ?? models[0];
   const runnerUp = models.find((m) => m.status === "Runner-up") ?? models[1];
 
@@ -41,9 +35,8 @@ export default function TunedModel() {
     );
   }
 
-  const aucGap = selected.cv_mean - runnerUp.cv_mean;
-  const insideSpread = Math.abs(aucGap) <= Math.max(selected.cv_std, runnerUp.cv_std);
-  const saving = selected.cost != null && runnerUp.cost != null ? runnerUp.cost - selected.cost : null;
+  const gap = selected.log_loss_mean - runnerUp.log_loss_mean;
+  const spread = Math.max(selected.log_loss_std, runnerUp.log_loss_std);
 
   return (
     <div className="space-y-6">
@@ -51,54 +44,35 @@ export default function TunedModel() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {[
           { m: runnerUp, subtitle: "Runner-up" },
-          { m: selected, subtitle: "Selected (lowest validation cost)" },
+          { m: selected, subtitle: "Selected" },
         ].map(({ m, subtitle }) => (
           <ChartCard key={m.name} title={m.name} subtitle={subtitle}>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <MetricCard
+                title="Log loss"
+                value={m.log_loss_mean.toFixed(4)}
+                subtitle={`± ${m.log_loss_std.toFixed(4)}, lower is better`}
+              />
               <MetricCard
                 title="CV ROC-AUC"
                 value={m.cv_mean.toFixed(4)}
                 subtitle={`± ${m.cv_std.toFixed(4)} across folds`}
               />
-              <MetricCard title="Threshold" value={m.threshold ?? "—"} />
-              <MetricCard
-                title="Validation cost"
-                value={m.cost != null ? `${currency}${m.cost.toLocaleString()}` : "—"}
-              />
+              <MetricCard title="Customers contacted" value={percent(m.contacted_share)} subtitle={`At threshold ${m.threshold}`} />
+              <MetricCard title="Validation profit" value={money(m.profit)} />
             </div>
           </ChartCard>
         ))}
       </div>
 
-      {/* CV comparison */}
-      <div className="glass-card p-5">
-        <h3 className="font-semibold text-foreground mb-3">ROC-AUC in each fold</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {[runnerUp, selected].map((m) => (
-            <div key={m.name}>
-              <p className="text-sm font-medium mb-2">{m.name}</p>
-              <div className="flex gap-2">
-                {(m.cv_scores ?? []).map((s, i) => (
-                  <div key={i} className="flex-1 text-center bg-muted/50 rounded p-2">
-                    <p className="text-xs text-muted-foreground">F{i + 1}</p>
-                    <p className="text-xs font-mono font-bold">{s.toFixed(4)}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
       <div className="glass-card p-5 border-l-2 border-l-warning">
         <p className="text-sm text-muted-foreground">
-          <strong className="text-foreground">Why {selected.name}:</strong> it has the lowest
-          validation cost (missed churners × {currency}{results.cost_fn.toLocaleString()} + unneeded
-          offers × {currency}{results.cost_fp.toLocaleString()})
-          {saving !== null ? `, ${currency}${saving.toLocaleString()} below ${runnerUp.name}` : ""}.{" "}
-          {insideSpread
-            ? `Their ROC-AUC gap (${Math.abs(aucGap).toFixed(4)}) is smaller than the fold-to-fold spread, so it does not show either model to rank customers better.`
-            : `Their ROC-AUC gap (${Math.abs(aucGap).toFixed(4)}) is larger than the fold-to-fold spread.`}
+          <strong className="text-foreground">Why {selected.name}:</strong>{" "}
+          {results.selection?.rule} The log loss of the two differs by {Math.abs(gap).toFixed(4)}, and
+          one standard deviation across validation folds is {spread.toFixed(4)}.{" "}
+          {Math.abs(gap) <= spread
+            ? "So these results do not show that either model is better, and the simpler one is used."
+            : "So the difference is larger than the fold-to-fold spread."}
         </p>
       </div>
 

@@ -7,6 +7,7 @@ import { create } from "zustand";
 // hashed static asset, so every page can load from the CDN with no backend running (and
 // the API may be asleep on a free tier). One source of truth: the file the API also loads.
 import snapshotUrl from "../../models/results_snapshot.json?url";
+import type { Economics } from "../lib/decision";
 import { CURRENCY } from "../lib/runtime";
 import {
   startPipeline,
@@ -47,8 +48,10 @@ export interface PipelineState {
   colCount: number;
   selectedModel: string;
   currentThreshold: number;
-  fnCost: number;
-  fpCost: number;
+  /** What the profit figures assume; see Economics in lib/decision.ts. */
+  customerValue: number;
+  offerCost: number;
+  saveRate: number;
   currency: string;
   isDark: boolean;
   apiBaseUrl: string;
@@ -63,7 +66,7 @@ export interface PipelineState {
 
   setSelectedModel: (m: string) => void;
   setThreshold: (t: number) => void;
-  setCosts: (fn: number, fp: number) => void;
+  setEconomics: (e: Partial<Economics>) => void;
 
   toggleTheme: () => void;
   toggleBusinessMode: () => void;
@@ -111,8 +114,9 @@ function fieldsFromResults(results: PipelineResults, current: PipelineState) {
     colCount: results.dataset_info?.n_features ?? 0,
     selectedModel: results.best_model ?? current.selectedModel,
     currentThreshold: results.best_threshold ?? current.currentThreshold,
-    fnCost: results.cost_fn ?? current.fnCost,
-    fpCost: results.cost_fp ?? current.fpCost,
+    customerValue: results.cost_fn ?? current.customerValue,
+    offerCost: results.cost_fp ?? current.offerCost,
+    saveRate: results.save_rate ?? current.saveRate,
   };
 }
 
@@ -138,8 +142,9 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   // present. They are deliberately not the old tuned-looking 0.13 / 10000 / 500.
   selectedModel: "",
   currentThreshold: 0.5,
-  fnCost: 0,
-  fpCost: 0,
+  customerValue: 0,
+  offerCost: 0,
+  saveRate: 0,
   currency: CURRENCY,
   isDark: initialDark,
   apiBaseUrl: "http://localhost:8000",
@@ -242,7 +247,12 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
 
   setThreshold: (t) => set({ currentThreshold: t }),
 
-  setCosts: (fn, fp) => set({ fnCost: fn, fpCost: fp }),
+  setEconomics: (e) =>
+    set((s) => ({
+      customerValue: e.value ?? s.customerValue,
+      offerCost: e.offerCost ?? s.offerCost,
+      saveRate: e.saveRate ?? s.saveRate,
+    })),
 
   toggleTheme: () =>
     set((s) => {

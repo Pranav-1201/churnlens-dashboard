@@ -22,27 +22,6 @@ export interface DatasetInfo {
   churn_rate: number;
 }
 
-export interface PipelineResults {
-  models: ModelMetric[];
-
-  best_model: string;
-  best_threshold: number;
-
-  cost_fn: number;
-  cost_fp: number;
-
-  shap_global: {
-    feature: string;
-    importance: number;
-  }[];
-
-  customer_shap: CustomerShapRow[];
-
-  dataset_info: DatasetInfo;
-
-  eda: EDAInfo; // ✅ ADD THIS (THIS FIXES EVERYTHING)
-}
-
 /** One customer's SHAP explanation as produced by backend pipeline.run_pipeline. */
 export interface CustomerShapRow {
   index: number;
@@ -97,33 +76,28 @@ export interface PipelineStatusResponse {
   error?: string;
 }
 
+/** One model on its calibrated out-of-fold predictions, never on test data (DEC-022). */
 export interface ModelMetric {
   name: string;
+  status: "Selected" | "Runner-up" | "Evaluated" | string;
+  basis?: "validation_oof" | string;
 
-  // core metrics (match backend exactly)
-  accuracy: number;
-  roc_auc: number;
-  pr_auc?: number | null;
+  /** Log loss of the calibrated probabilities: the figure models are ranked by. Lower is better. */
+  log_loss_mean: number;
+  log_loss_std: number;
 
-  /** Validation (out-of-fold) business cost — the model-selection criterion.
-   *  NOT a test-set number; see `cost_basis`. */
-  cost?: number | null;
-  cost_basis?: "validation_oof" | string;
-
-  // ranking / selection
-  status: "Selected" | "Runner-up" | "Baseline" | string;
-  rank?: number;
-
-  // confusion matrix
-  confusion_matrix: number[][];
-
-  // threshold
-  threshold?: number;
-
-  // cross-validation
+  /** ROC-AUC of every fold, over all repeats of the cross-validation. */
   cv_scores: number[];
   cv_mean: number;
   cv_std: number;
+
+  /** The break-even threshold and what contacting everybody above it earns. */
+  threshold: number;
+  profit: number;
+  contacted_share: number;
+
+  /** Largest difference between predicted and actual churn rate over ten groups. */
+  max_calibration_gap: number;
 }
 
 export interface ShapGlobalResponse {
@@ -198,6 +172,4 @@ export const BUSINESS_TRANSLATIONS: Record<string, string> = {
   'Precision': 'Flag accuracy — % of flagged customers who actually churned',
   'F1-Score': 'Balance between Precision and Recall — harmonic mean of both',
   'Threshold': 'Decision boundary — probability above which we flag a customer as at-risk',
-  'FN Cost': 'Cost of missing a churner — the revenue lost when we fail to intervene',
-  'FP Cost': 'Cost of a false alarm — the discount/offer cost wasted on a non-churner',
 };

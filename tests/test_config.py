@@ -20,7 +20,6 @@ import yaml
 from churn_intel.config import (
     COST_FN,
     COST_FP,
-    DEFAULT_COST_RATIOS,
     DEMO_CSV_PATH,
     GROSS_MARGIN,
     N_SPLITS,
@@ -48,7 +47,6 @@ def _valid_config() -> dict:
         },
         "thresholds": {
             "grid": {"start": 0.01, "stop": 1.00, "step": 0.01},
-            "default_cost_ratios": [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 75, 100],
         },
         "training": {
             "random_state": 42,
@@ -86,10 +84,6 @@ def test_training_constants_match_pre_yaml_literals():
     assert TEST_SIZE == 0.2
     assert VAL_SIZE == 0.2
     assert N_SPLITS == 5
-
-
-def test_default_cost_ratios_match_pre_yaml_literal():
-    assert DEFAULT_COST_RATIOS == [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 75, 100]
 
 
 def test_threshold_grid_matches_the_original_arange_expression():
@@ -147,13 +141,6 @@ def test_wrong_typed_value_raises_config_error(tmp_path):
     # the integer check, which would mask a missing number check.
     cfg = _valid_config()
     cfg["costs"]["gross_margin"] = "thirty percent"
-    with pytest.raises(ConfigError):
-        load_config(_write_config(tmp_path, cfg))
-
-
-def test_wrong_typed_ratio_list_raises_config_error(tmp_path):
-    cfg = _valid_config()
-    cfg["thresholds"]["default_cost_ratios"] = [1, "two", 3]
     with pytest.raises(ConfigError):
         load_config(_write_config(tmp_path, cfg))
 

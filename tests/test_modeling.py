@@ -7,6 +7,7 @@ so they stay in the fast suite.
 """
 
 import numpy as np
+import pandas as pd
 import pytest
 from sklearn.exceptions import NotFittedError
 from sklearn.linear_model import LogisticRegression
@@ -92,3 +93,28 @@ def test_linear_shap_values_add_up_to_the_score():
     vals = modeling.shap_values_of(model, X[:10], X[50:150])
     base = model.decision_function(X[50:150]).mean()
     np.testing.assert_allclose(vals.sum(axis=1) + base, model.decision_function(X[:10]))
+
+
+@pytest.mark.parametrize("kind", ["one-hot", "scaled"])
+def test_shap_columns_are_added_up_per_original_feature(kind):
+    from churn_intel.features import build_model_pipeline, feature_names_of, source_features_of
+
+    rows = pd.DataFrame({
+        "tenure": np.arange(40), "MonthlyCharges": np.linspace(20, 110, 40),
+        "TotalCharges": np.linspace(20, 4000, 40),
+        "Contract": ["One year", "Two year", "Month-to-month", "One year"] * 10,
+    })
+    y = np.array([0, 1, 1, 0] * 10)
+    pipe = build_model_pipeline(LogisticRegression(), scale_numeric=kind == "scaled").fit(rows, y)
+    encoded, sources = feature_names_of(pipe), source_features_of(pipe)
+    assert len(encoded) == len(sources)
+    assert all(e == s or e.startswith(s + "_") for e, s in zip(encoded, sources))
+    assert sources.count("Contract") == 3
+
+    X = np.asarray(pipe[:-1].transform(rows), dtype=float)
+    full = modeling.shap_values_of(pipe.named_steps["model"], X, X)
+    grouped, names = modeling.by_source_feature(full, sources)
+    assert names.count("Contract") == 1
+    np.testing.assert_allclose(grouped.sum(axis=1), full.sum(axis=1))
+    contract = [j for j, s in enumerate(sources) if s == "Contract"]
+    np.testing.assert_allclose(grouped[:, names.index("Contract")], full[:, contract].sum(axis=1))

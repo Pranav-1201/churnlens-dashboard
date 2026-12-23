@@ -13,9 +13,10 @@ import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { exportToCSV, exportReportAsPDF } from '@/services/exportUtils';
 import { usePipelineResults } from '@/hooks/usePipelineResults';
+import { money, percent } from '@/lib/format';
 
 export default function DashboardHome() {
-  const { currency, businessMode, reset } = usePipelineStore();
+  const { businessMode, reset } = usePipelineStore();
   const navigate = useNavigate();
   const { results, noData, isRunning } = usePipelineResults();
 
@@ -60,11 +61,11 @@ export default function DashboardHome() {
         />
 
         <MetricCard
-          title="Lowest Validation Cost"
-          value={best?.cost ? `${currency}${(best.cost / 1000).toFixed(0)}K` : '—'}
+          title="Expected Profit"
+          value={best ? money(best.profit) : '—'}
           icon={<DollarSign />}
           tint="success"
-          subtitle={best?.threshold != null ? `At threshold ${best.threshold}` : undefined}
+          subtitle={best ? `Validation, contacting ${percent(best.contacted_share)}, if ${percent(results.save_rate, 0)} of offers work` : undefined}
         />
       </div>
 
@@ -97,7 +98,7 @@ export default function DashboardHome() {
       </ChartCard>
 
       {/* Leaderboard */}
-      <ChartCard title="Model Leaderboard" subtitle="Validation (out-of-fold) results, lowest cost first">
+      <ChartCard title="Model Leaderboard" subtitle="Validation (out-of-fold) results, lowest log loss first">
         <ValidationTable models={models} />
       </ChartCard>
 
@@ -112,10 +113,13 @@ export default function DashboardHome() {
           <Button variant="outline" onClick={() => exportToCSV(
             models.map(m => ({
               Model: m.name,
+              'Log loss mean': m.log_loss_mean,
+              'Log loss SD': m.log_loss_std,
               'CV ROC-AUC mean': m.cv_mean,
-              'CV ROC-AUC std': m.cv_std,
-              Threshold: m.threshold ?? '',
-              'Validation cost': m.cost ?? '',
+              'CV ROC-AUC SD': m.cv_std,
+              Threshold: m.threshold,
+              'Share contacted': m.contacted_share,
+              'Validation profit': m.profit,
               Status: m.status,
             })),
             'churnlens-models'

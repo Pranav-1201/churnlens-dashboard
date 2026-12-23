@@ -7,8 +7,8 @@ reading Python.
 Two properties worth knowing before you edit this:
 
 * **Load is at import, once.** Consumers do ``from .config import COST_FN`` and
-  several use the constants as default argument values (``costs.business_cost``,
-  ``costs.find_best_threshold``, ``modeling._run_model``). Python binds both of
+  several use the constants as default argument values (``pipeline.run_pipeline``,
+  ``decision.profit_curve``, ``modeling.validate_model``). Python binds both of
   those at import time, so there is no meaningful "reload the config at runtime"
   — changing the YAML requires restarting the process.
 * **Errors are loud.** Missing file, unparseable YAML, absent key, or wrong type
@@ -88,23 +88,6 @@ def _string(section: dict, key: str, section_name: str, source: Path) -> str:
     return value
 
 
-def _number_list(section: dict, key: str, section_name: str, source: Path) -> list:
-    if key not in section:
-        raise ConfigError(f"{source}: missing key '{section_name}.{key}'")
-    value = section[key]
-    if not isinstance(value, list) or not value:
-        raise ConfigError(
-            f"{source}: '{section_name}.{key}' must be a non-empty list, got {value!r}"
-        )
-    for item in value:
-        if isinstance(item, bool) or not isinstance(item, (int, float)):
-            raise ConfigError(
-                f"{source}: '{section_name}.{key}' must contain only numbers, "
-                f"found {item!r}"
-            )
-    return value
-
-
 def load_config(path: str | os.PathLike[str] | None = None) -> dict:
     """Read, validate, and normalize the configuration file.
 
@@ -168,9 +151,6 @@ def load_config(path: str | os.PathLike[str] | None = None) -> dict:
             # `np.round(np.arange(0.01, 1.00, 0.01), 2)` exactly. See the note in
             # config.yaml before changing the step to a finer resolution.
             "grid": np.round(np.arange(start, stop, step), 2),
-            "default_cost_ratios": _number_list(
-                thresholds, "default_cost_ratios", "thresholds", source
-            ),
         },
         "training": {
             "random_state": _number(training, "random_state", "training", source, integer=True),
@@ -203,9 +183,8 @@ OFFER_DURATION_MONTHS: int = CONFIG["costs"]["offer_duration_months"]
 SAVE_RATE: float = CONFIG["costs"]["save_rate"]
 
 # ── Thresholds ───────────────────────────────────────────────────────────────
-#: Shared grid for the published cost-vs-threshold curve (0.01..0.99, step 0.01).
+#: The one grid for every threshold in the project (0.01..0.99, step 0.01).
 THRESHOLD_GRID: np.ndarray = CONFIG["thresholds"]["grid"]
-DEFAULT_COST_RATIOS: list = CONFIG["thresholds"]["default_cost_ratios"]
 
 # ── Training ─────────────────────────────────────────────────────────────────
 RANDOM_STATE: int = CONFIG["training"]["random_state"]

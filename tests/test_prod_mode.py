@@ -144,17 +144,7 @@ def test_metrics_without_a_run_returns_bodiless_204(client, monkeypatch):
     assert res.content == b""
 
 
-# ── B7: bounded query parameters and shap index ───────────────────────────────
-
-def test_threshold_curve_rejects_absurd_costs_with_422(client):
-    res = client.get("/threshold-curve", params={"cost_fn": "1e308", "cost_fp": "1"})
-    assert res.status_code == 422
-
-
-def test_cost_sensitivity_rejects_absurd_fp_cost_with_422(client):
-    res = client.get("/cost-sensitivity", params={"cost_fp": "1e308"})
-    assert res.status_code == 422
-
+# ── B7: bounded shap index ───────────────────────────────
 
 def test_shap_negative_index_is_404(client, monkeypatch):
     monkeypatch.setattr(main, "_last_results", {"customer_shap": [{"i": 0}, {"i": 1}]})
@@ -174,7 +164,7 @@ def test_docs_enabled_only_outside_production(monkeypatch):
 
 def test_snapshot_is_loaded_when_no_last_run_exists(tmp_path, monkeypatch):
     snap = tmp_path / "results_snapshot.json"
-    snap.write_text('{"best_model": "CatBoost", "best_threshold": 0.07}', encoding="utf-8")
+    snap.write_text('{"best_model": "CatBoost", "decision": {}}', encoding="utf-8")
     monkeypatch.setattr(main, "_LAST_RUN_PATH", str(tmp_path / "missing_last_run.json"))
     monkeypatch.setattr(main, "_SNAPSHOT_PATH", str(snap))
     monkeypatch.setattr(main, "_last_results", {})
@@ -184,14 +174,27 @@ def test_snapshot_is_loaded_when_no_last_run_exists(tmp_path, monkeypatch):
 
 def test_last_run_takes_precedence_over_the_snapshot(tmp_path, monkeypatch):
     last = tmp_path / "last_run.json"
-    last.write_text('{"best_model": "LightGBM"}', encoding="utf-8")
+    last.write_text('{"best_model": "LightGBM", "decision": {}}', encoding="utf-8")
     snap = tmp_path / "results_snapshot.json"
-    snap.write_text('{"best_model": "CatBoost"}', encoding="utf-8")
+    snap.write_text('{"best_model": "CatBoost", "decision": {}}', encoding="utf-8")
     monkeypatch.setattr(main, "_LAST_RUN_PATH", str(last))
     monkeypatch.setattr(main, "_SNAPSHOT_PATH", str(snap))
     monkeypatch.setattr(main, "_last_results", {})
     main._load_last_results()
     assert main._last_results["best_model"] == "LightGBM"
+
+
+def test_a_last_run_in_the_old_format_does_not_hide_the_snapshot(tmp_path, monkeypatch):
+    """The pages need the profit fields, which runs saved before DEC-022 do not have."""
+    last = tmp_path / "last_run.json"
+    last.write_text('{"best_model": "LightGBM", "threshold_curve": {}}', encoding="utf-8")
+    snap = tmp_path / "results_snapshot.json"
+    snap.write_text('{"best_model": "CatBoost", "decision": {}}', encoding="utf-8")
+    monkeypatch.setattr(main, "_LAST_RUN_PATH", str(last))
+    monkeypatch.setattr(main, "_SNAPSHOT_PATH", str(snap))
+    monkeypatch.setattr(main, "_last_results", {})
+    main._load_last_results()
+    assert main._last_results["best_model"] == "CatBoost"
 
 
 def test_nothing_is_persisted_in_read_only_mode(tmp_path, monkeypatch):

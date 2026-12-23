@@ -1,5 +1,5 @@
 /**
- * Roadmap 2b / DEC-011: a free API instance sleeps when idle, so the cost pages must show
+ * Roadmap 2b / DEC-011: a free API instance sleeps when idle, so the profit pages must show
  * their numbers from the shipped results alone. Every request here fails.
  */
 import { readFileSync } from "node:fs";
@@ -25,8 +25,9 @@ beforeEach(() => {
   usePipelineStore.setState({
     phase: "complete",
     results,
-    fnCost: results.cost_fn,
-    fpCost: results.cost_fp,
+    customerValue: results.cost_fn,
+    offerCost: results.cost_fp,
+    saveRate: results.save_rate,
     currentThreshold: results.best_threshold,
   });
 });
@@ -39,11 +40,11 @@ afterEach(() => {
 
 const show = (page: ReactElement) => render(<MemoryRouter>{page}</MemoryRouter>);
 
-describe("cost pages with the API unreachable", () => {
-  it("the threshold page shows its curve and how the costs were set", () => {
+describe("profit pages with the API unreachable", () => {
+  it("the threshold page shows its curve and where the values come from", () => {
     show(<ThresholdOptimization />);
     expect(screen.queryByText(/unavailable/i)).toBeNull();
-    expect(screen.getByText("How these costs were set")).toBeTruthy();
+    expect(screen.getByText("Where the starting values come from")).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
   });
 

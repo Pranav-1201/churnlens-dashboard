@@ -64,7 +64,7 @@ export default function FinalCVCheck() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {models.map((m) => {
           const foldData = (m.cv_scores ?? []).map((score, i) => ({
-            fold: `Fold ${i + 1}`,
+            fold: `${i + 1}`,
             score: +score.toFixed(4),
           }));
 
@@ -103,28 +103,25 @@ export default function FinalCVCheck() {
 
       {/* Table */}
       <div className="glass-card p-5">
-        <h3 className="font-semibold mb-3">Stability Analysis</h3>
+        <h3 className="font-semibold mb-3">ROC-AUC over all validation folds</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr>
-                {["Model", "F1", "F2", "F3", "F4", "F5", "Mean", "Std", "Stable"].map((h) => (
-                  <th key={h}>{h}</th>
+                {["Model", "Folds", "Lowest", "Highest", "Mean", "SD"].map((h) => (
+                  <th key={h} className="text-left py-2 pr-4 text-muted-foreground font-medium">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {models.map((m) => (
-                <tr key={m.name}>
-                  <td>{m.name}</td>
-                  {(m.cv_scores ?? []).map((s, i) => (
-                    <td key={i}>{s.toFixed(4)}</td>
-                  ))}
-                  <td>{m.cv_mean?.toFixed(4) ?? '—'}</td>
-                  <td>{m.cv_std?.toFixed(4) ?? '—'}</td>
-                  <td>
-                    {(m.cv_std ?? 0) < 0.015 ? "✓ Stable" : "⚠ Review"}
-                  </td>
+                <tr key={m.name} className="border-t border-border/30">
+                  <td className="py-2 pr-4 font-medium">{m.name}</td>
+                  <td className="py-2 pr-4">{m.cv_scores.length}</td>
+                  <td className="py-2 pr-4">{Math.min(...m.cv_scores).toFixed(4)}</td>
+                  <td className="py-2 pr-4">{Math.max(...m.cv_scores).toFixed(4)}</td>
+                  <td className="py-2 pr-4">{m.cv_mean.toFixed(4)}</td>
+                  <td className="py-2 pr-4">{m.cv_std.toFixed(4)}</td>
                 </tr>
               ))}
             </tbody>

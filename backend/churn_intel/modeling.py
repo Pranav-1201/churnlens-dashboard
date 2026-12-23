@@ -23,7 +23,7 @@ from sklearn.tree import DecisionTreeClassifier
 
 from .calibration import cross_calibrate
 from .config import N_SPLITS, RANDOM_STATE
-from .features import build_catboost_pipeline, build_model_pipeline, feature_names_of
+from .features import build_catboost_pipeline, build_model_pipeline, source_features_of
 
 # shap is imported lazily inside _get_explainer so that importing this module —
 # and therefore starting the FastAPI app — never requires shap to be installed.
@@ -225,11 +225,25 @@ def shap_values_of(model, X_enc, X_background):
     return vals[:, :, 1] if vals.ndim == 3 else vals  # (n, features, classes)
 
 
+def by_source_feature(vals, sources: list[str]):
+    """Add up the SHAP columns that belong to one feature. Returns (matrix, names).
+
+    SHAP values are additive, so the sum over a feature's one-hot columns is that
+    feature's exact contribution, and every row total stays the same.
+    """
+    names = list(dict.fromkeys(sources))
+    column = {name: j for j, name in enumerate(names)}
+    out = np.zeros((len(vals), len(names)))
+    for j, source in enumerate(sources):
+        out[:, column[source]] += vals[:, j]
+    return out, names
+
+
 def _shap_matrix(best_pipeline: Pipeline, X_test_raw: pd.DataFrame, max_rows: int,
                  X_background_raw: pd.DataFrame):
     """SHAP values (n_rows x n_features) for the pipeline's final estimator,
-    computed in its own encoded feature space. The background is training rows, the
-    same ones single-customer scoring uses. Returns (matrix, feature_names)."""
+    added up to the features before one-hot encoding. The background is training rows,
+    the same ones single-customer scoring uses. Returns (matrix, feature_names)."""
     prep = Pipeline(best_pipeline.steps[:-1])
     model = best_pipeline.named_steps["model"]
     transformed = prep.transform(X_test_raw.iloc[:max_rows])
@@ -242,4 +256,5 @@ def _shap_matrix(best_pipeline: Pipeline, X_test_raw: pd.DataFrame, max_rows: in
 
     X_enc = np.asarray(transformed, dtype=float)
     background = np.asarray(prep.transform(X_background_raw), dtype=float)
-    return shap_values_of(model, X_enc, background), feature_names_of(best_pipeline)
+    return by_source_feature(shap_values_of(model, X_enc, background),
+                             source_features_of(best_pipeline))

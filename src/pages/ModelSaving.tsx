@@ -10,10 +10,11 @@ function inferenceCode(threshold: number | null): string {
   const thresholdNote = threshold != null ? `  # ${threshold} for the deployed model` : '';
   return `import pickle
 import pandas as pd
+from churn_intel.calibration import apply_logistic
 
 # models/churn_model.pkl is a dict written by backend/churn_intel/artifacts.py:
-#   {"pipeline": <sklearn Pipeline: raw customer row in, probability out>,
-#    "threshold": <float>, "metadata": {...}}
+#   {"pipeline": <sklearn Pipeline: raw customer row in, uncalibrated score out>,
+#    "threshold": <float>, "metadata": {"calibration": {...}, ...}}
 # Loading it needs backend/ on sys.path (the pipeline references churn_intel.features).
 with open("models/churn_model.pkl", "rb") as f:
     artifact = pickle.load(f)
@@ -25,7 +26,9 @@ threshold = artifact["threshold"]${thresholdNote}
 def predict_churn(customer: dict) -> dict:
     """Score one customer given the raw Telco columns (see backend/churn_intel/schemas.py)."""
     df = pd.DataFrame([customer])
-    probability = float(pipeline.predict_proba(df)[:, 1][0])
+    score = pipeline.predict_proba(df)[:, 1]
+    # The threshold belongs to the calibrated probability, not to the raw score.
+    probability = float(apply_logistic(score, artifact["metadata"]["calibration"])[0])
     return {
         "probability": round(probability, 4),
         "prediction": int(probability >= threshold),
@@ -58,7 +61,7 @@ export default function ModelSaving() {
         ['File', 'models/churn_model.pkl'],
         ['Model', h.model_name ?? 'unknown'],
         ['Decision threshold', threshold != null ? String(threshold) : 'unknown (no pipeline results yet)'],
-        ['Features', String(h.feature_count)],
+        ['Input columns after encoding', String(h.feature_count)],
         ['scikit-learn version it was saved with', h.sklearn_version],
         ['Trained at', h.artifact_trained_at ?? 'unknown'],
         ['Trained from git commit', h.artifact_git_commit ?? 'unknown'],

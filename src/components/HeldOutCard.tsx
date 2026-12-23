@@ -1,6 +1,6 @@
 import { ChartCard, ConfusionMatrix, MetricCard } from "@/components/DashboardCards";
-import { heldOutResult, percent } from "@/lib/heldOut";
-import { CURRENCY } from "@/lib/runtime";
+import { money, percent } from "@/lib/format";
+import { heldOutResult } from "@/lib/heldOut";
 import type { PipelineResults } from "@/services/api";
 
 /** Held-out test results of the selected model. The only place the interface shows them. */
@@ -23,12 +23,12 @@ export function HeldOutCard({ results }: { results: PipelineResults }) {
       subtitle={`${test.rows.toLocaleString()} customers not used for selection, at the deployed threshold ${test.threshold}`}
     >
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
-        <MetricCard title="Churners caught" value={percent(test.recall)} subtitle="Recall" />
-        <MetricCard title="Flags that were right" value={percent(test.precision)} subtitle="Precision" />
-        <MetricCard title="Customers flagged" value={percent(test.flagged)} subtitle="Share of the test set" />
-        <MetricCard title="Test cost" value={`${CURRENCY}${test.cost.toLocaleString()}`} />
+        <MetricCard title="Churners reached" value={percent(test.recall)} subtitle="Recall" />
+        <MetricCard title="Contacts who were leaving" value={percent(test.precision)} subtitle="Precision" />
+        <MetricCard title="Customers contacted" value={percent(test.flagged)} subtitle="Share of the test set" />
+        <MetricCard title="Expected profit" value={money(test.profit)} subtitle={`${money(test.profitContactingEverybody)} if everybody is contacted`} />
         <MetricCard title="Test ROC-AUC" value={test.rocAuc.toFixed(4)} />
-        <MetricCard title="Accuracy" value={percent(test.accuracy)} subtitle="Low by design: the threshold minimises cost" />
+        <MetricCard title="Accuracy" value={percent(test.accuracy)} subtitle="The threshold aims at profit, not accuracy" />
       </div>
       <ConfusionMatrix matrix={test.matrix} />
     </ChartCard>

@@ -6,8 +6,8 @@
 import { ChartCard } from "@/components/DashboardCards";
 import { HeldOutCard } from "@/components/HeldOutCard";
 import { ValidationTable } from "@/components/ValidationTable";
-import { usePipelineStore } from "@/stores/pipelineStore";
 import { usePipelineResults } from "@/hooks/usePipelineResults";
+import { money, percent } from "@/lib/format";
 import { CheckCircle, AlertTriangle } from "lucide-react";
 
 // ── Placeholder ─────────────────────────────────────
@@ -21,7 +21,6 @@ function NoData() {
 
 // ── Component ────────────────────────────────────────
 export default function FinalSummary() {
-  const { currency } = usePipelineStore();
   const { results, noData, isRunning } = usePipelineResults();
 
   if (noData) return <NoData />;
@@ -31,8 +30,6 @@ export default function FinalSummary() {
   const models = results?.models ?? [];
   const best_model = results?.best_model ?? '—';
   const best_threshold = results?.best_threshold ?? 0;
-  const cost_fn = results?.cost_fn ?? 0;
-  const cost_fp = results?.cost_fp ?? 0;
   const dataset_info = results?.dataset_info;
   const best = models.find((m) => m.status === "Selected") ?? models[0];
 
@@ -40,17 +37,16 @@ export default function FinalSummary() {
 
   // Deployment checklist — static facts + dynamic checks from real results
   const checklist = [
-    { text: `Best model selected: ${best_model}`, done: !!best_model },
-    { text: `Optimal threshold: ${best_threshold}`, done: best_threshold > 0 },
+    { text: `Model selected: ${best_model}`, done: !!best_model },
+    { text: `Threshold set from break-even: ${best_threshold}`, done: best_threshold > 0 },
     {
-      text: `Cross-validation stable (CV σ < 0.015): ${(best.cv_std ?? 0) < 0.015 ? "yes" : "needs review"}`,
-      done: (best.cv_std ?? 0) < 0.015,
+      text: `Probabilities within 5 points of the actual churn rate in every group: largest gap ${percent(best.max_calibration_gap)}`,
+      done: best.max_calibration_gap <= 0.05,
     },
     { text: "SHAP global importances computed", done: (results?.shap_global?.length ?? 0) > 0 },
     { text: "Per-customer explanations available", done: (results?.customer_shap?.length ?? 0) > 0 },
     { text: `Dataset: ${dataset_info?.total_rows?.toLocaleString() ?? '—'} rows, ${dataset_info?.n_features ?? '—'} features`, done: !!dataset_info },
-    { text: "Calibration: verify isotonic vs sigmoid on hold-out", done: false },
-    { text: "Add input validation for null/missing fields in production", done: false },
+    { text: "Offer success rate measured on real campaigns (it is an assumption today)", done: false },
   ];
 
   return (
@@ -60,14 +56,15 @@ export default function FinalSummary() {
       <div className="glass-card p-8 border-2 border-warning/50 text-center space-y-4">
         <div className="text-3xl">🏆</div>
         <h2 className="text-2xl font-bold text-foreground">{best.name}</h2>
-        <p className="text-muted-foreground">Selected for the lowest validation cost</p>
+        <p className="text-muted-foreground">{results.selection?.rule ?? "Selected on validation results"}</p>
 
         <div className="flex justify-center gap-6 flex-wrap">
           {[
             ["Threshold", String(best_threshold)],
-            ["Validation cost", best.cost ? `${currency}${best.cost.toLocaleString()}` : "—"],
-            ["Missed churner", `${currency}${cost_fn.toLocaleString()}`],
-            ["Unneeded offer", `${currency}${cost_fp.toLocaleString()}`],
+            ["Validation profit", money(best.profit)],
+            ["Kept customer", money(results.cost_fn)],
+            ["Offer", money(results.cost_fp)],
+            ["Offers that work (assumed)", percent(results.save_rate, 0)],
           ].map(([k, v]) => (
             <div key={k} className="text-center">
               <p className="text-xs text-muted-foreground">{k}</p>
@@ -76,23 +73,16 @@ export default function FinalSummary() {
           ))}
         </div>
 
-        {/* CV scores */}
-        {(best.cv_scores?.length ?? 0) > 0 && (
-          <div className="flex justify-center gap-2 flex-wrap mt-2">
-            <span className="text-xs text-muted-foreground">
-              5-fold CV: {best.cv_scores.map((s) => s.toFixed(4)).join(", ")}
-            </span>
-          </div>
-        )}
         <div className="text-xs text-muted-foreground">
-          Mean CV ROC-AUC: {best.cv_mean?.toFixed(4) ?? '—'} ± {best.cv_std?.toFixed(4) ?? '—'}
+          Log loss {best.log_loss_mean.toFixed(4)} ± {best.log_loss_std.toFixed(4)}, ROC-AUC{" "}
+          {best.cv_mean.toFixed(4)} ± {best.cv_std.toFixed(4)} over {best.cv_scores.length} validation folds
         </div>
       </div>
 
       <HeldOutCard results={results} />
 
       {/* Full model comparison table */}
-      <ChartCard title="Full Model Comparison" subtitle="Validation (out-of-fold) results, lowest cost first">
+      <ChartCard title="Full Model Comparison" subtitle="Validation (out-of-fold) results, lowest log loss first">
         <ValidationTable models={models} />
       </ChartCard>
 
