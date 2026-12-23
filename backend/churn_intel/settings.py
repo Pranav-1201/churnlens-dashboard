@@ -11,6 +11,10 @@ Variables:
   CORS_ORIGINS                  Comma-separated allowed browser origins. "*" is rejected
                                 (credentials are enabled, so a wildcard is invalid anyway).
   CHURNLENS_MAX_UPLOAD_BYTES    Cap for uploaded CSVs (default 10 MB).
+  CHURNLENS_RATE_LIMIT_PER_MINUTE  Requests per client per minute; 0 turns the limit off.
+                                Unset: 120 when CHURNLENS_ENV=production, otherwise off.
+  CHURNLENS_TRUSTED_PROXIES     How many proxies of the host sit in front of the API and
+                                append to X-Forwarded-For (default 0: use the peer address).
 """
 import os
 
@@ -24,6 +28,9 @@ DEFAULT_CORS_ORIGINS = (
 )
 
 DEFAULT_MAX_UPLOAD_BYTES = 10_000_000
+DEFAULT_RATE_LIMIT_PER_MINUTE = 120
+# A /predict body is under 1 kB.
+MAX_JSON_BODY_BYTES = 64_000
 
 _TRUE = {"1", "true", "yes", "on"}
 _FALSE = {"0", "false", "no", "off"}
@@ -72,3 +79,29 @@ def max_upload_bytes() -> int:
     if value <= 0:
         raise ValueError("CHURNLENS_MAX_UPLOAD_BYTES must be a positive integer")
     return value
+
+
+def max_body_bytes() -> int:
+    """Largest request body the API reads at all. A read-only API takes no uploads."""
+    if read_only():
+        return MAX_JSON_BODY_BYTES
+    return max_upload_bytes() + MAX_JSON_BODY_BYTES  # room for the multipart envelope
+
+
+def _non_negative(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    value = int(raw)
+    if value < 0:
+        raise ValueError(f"{name} must not be negative")
+    return value
+
+
+def rate_limit_per_minute() -> int:
+    return _non_negative("CHURNLENS_RATE_LIMIT_PER_MINUTE",
+                         DEFAULT_RATE_LIMIT_PER_MINUTE if is_production() else 0)
+
+
+def trusted_proxies() -> int:
+    return _non_negative("CHURNLENS_TRUSTED_PROXIES", 0)

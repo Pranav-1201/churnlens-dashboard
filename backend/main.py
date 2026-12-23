@@ -31,6 +31,7 @@ from churn_intel import settings
 from churn_intel.auth import require_api_key, require_writable
 from churn_intel.config import DEMO_CSV_PATH
 from churn_intel.costs import cost_sensitivity_curve, cost_threshold_curve
+from churn_intel.guard import GuardMiddleware
 from churn_intel.inference import predict as run_predict
 from churn_intel.pipeline import run_pipeline
 from churn_intel.schemas import CustomerInput, PredictionResponse, validate_training_frame
@@ -64,6 +65,11 @@ app = FastAPI(
     openapi_url="/openapi.json" if _docs_on else None,
 )
 
+# Read once here so that a bad value stops the start instead of failing every request.
+settings.rate_limit_per_minute()
+settings.trusted_proxies()
+# Added before CORS so that CORS wraps it: a page can then read a 429 or 413 answer.
+app.add_middleware(GuardMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins(),
