@@ -16,8 +16,18 @@ for (const route of ROUTES) {
       await page.waitForLoadState("networkidle");
       const name = route === "/" ? "home" : route.slice(1).replace(/\//g, "-");
       await page.screenshot({ path: `test-results/pages/${name}-${width}.png`, fullPage: true });
-      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
-      expect(wide).toBeLessThanOrEqual(width);
+      const { wide, past } = await page.evaluate(() => {
+        const screen = document.documentElement.clientWidth;
+        return {
+          wide: document.documentElement.scrollWidth,
+          // What reaches past the edge, to name the culprit. Tables scroll inside themselves.
+          past: [...document.body.querySelectorAll("*")]
+            .filter((e) => e.getBoundingClientRect().right > screen + 1 && !e.parentElement?.closest("[role=region]"))
+            .map((e) => `${e.tagName}#${e.id}.${e.getAttribute("class")} "${e.textContent?.slice(0, 40)}" ends at ${Math.round(e.getBoundingClientRect().right)} px`)
+            .slice(0, 12),
+        };
+      });
+      expect(wide, `past the edge:\n${past.join("\n")}`).toBeLessThanOrEqual(width);
     });
   }
 }
