@@ -102,6 +102,23 @@ def test_a_forged_forwarded_header_does_not_buy_a_new_allowance(client, monkeypa
     assert status("1.1.1.1, 203.0.113.8") != 429
 
 
+def _caller(peer, forwarded=None, proxies=0):
+    headers = [(b"x-forwarded-for", forwarded.encode())] if forwarded else []
+    return guard.client_address({"type": "http", "client": (peer, 1), "headers": headers}, proxies)
+
+
+def test_one_ipv6_network_shares_one_allowance():
+    # One IPv6 customer normally holds a whole /64 and can use any address in it.
+    first, second = "2001:db8:1:2::1", "2001:db8:1:2:ffff:ffff:ffff:ffff"
+    assert _caller(first) == _caller(second) != _caller("2001:db8:1:3::1")
+    assert _caller("10.0.0.1", first, 1) == _caller("10.0.0.1", second, 1) == _caller(first)
+    assert _caller("::ffff:203.0.113.7") == _caller("203.0.113.7") != _caller("203.0.113.8")
+
+
+def test_a_forwarded_entry_that_is_not_an_address_falls_back_to_the_peer():
+    assert _caller("10.0.0.1", "not-an-address", 1) == "10.0.0.1"
+
+
 # -- body size --------------------------------------------------------------
 
 def test_an_oversized_body_is_refused_before_it_is_parsed(client, monkeypatch):

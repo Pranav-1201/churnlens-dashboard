@@ -10,6 +10,7 @@ One ASGI middleware in front of every route:
 The counters live in this process, which is correct for the single worker this API runs
 with (see DEPLOYMENT.md, section 3). More workers would each count separately.
 """
+import ipaddress
 import threading
 import time
 
@@ -52,15 +53,32 @@ class RateLimiter:
         return max(1, int((window + 1) * WINDOW_SECONDS - now))
 
 
+def _client_key(address: str) -> str | None:
+    """One key per client, or None if this is not an IP address. An IPv6 client usually
+    controls a whole /64, so the network is counted, not each address in it."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return None
+    if ip.version == 6:
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network((int(ip), 64), strict=False))
+    return str(ip)
+
+
 def client_address(scope, trusted_proxies: int) -> str:
     """The caller's address. X-Forwarded-For can be forged by the caller, so only the
     entries added by our own proxies (counted from the right) are believed."""
     peer = scope["client"][0] if scope.get("client") else "unknown"
+    peer = _client_key(peer) or peer
     if trusted_proxies <= 0:
         return peer
     forwarded = ",".join(Headers(scope=scope).getlist("x-forwarded-for"))
     hops = [h.strip() for h in forwarded.split(",") if h.strip()]
-    return hops[-trusted_proxies] if len(hops) >= trusted_proxies else peer
+    if len(hops) < trusted_proxies:
+        return peer
+    return _client_key(hops[-trusted_proxies]) or peer
 
 
 class GuardMiddleware:
