@@ -97,6 +97,23 @@ test.describe("while the results are still on their way", () => {
     expect(looks).toBeGreaterThan(5);
     await expect(page.getByText("Contact 3,440 of 5,634 customers.")).toBeVisible();
   });
+
+  test("a link with other inputs says that it is loading", async ({ page }) => {
+    await page.goto("/decide?success=50", { waitUntil: "commit" });
+    const note = page.getByText("Working out the answer for this link");
+    await expect(note).toBeVisible({ timeout: 2500 });
+    await expect(page.getByText("Contact 3,440 of 5,634 customers.")).toBeVisible();
+    await expect(note).toBeHidden();
+  });
+
+  test("nothing can be typed that would be lost", async ({ page }) => {
+    await page.goto("/decide", { waitUntil: "commit" });
+    const rate = page.getByRole("textbox", { name: "Offers that work" });
+    await expect(rate).toBeDisabled({ timeout: 2500 });
+    await rate.fill("50"); // waits until the field can be used
+    await expect(page.getByText("Contact 3,440 of 5,634 customers.")).toBeVisible();
+    await expect(rate).toHaveValue("50");
+  });
 });
 
 test("every address of the first interface still leads somewhere", async ({ page }) => {
