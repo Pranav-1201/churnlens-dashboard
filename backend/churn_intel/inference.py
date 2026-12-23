@@ -12,6 +12,7 @@ import pandas as pd
 from sklearn.pipeline import Pipeline as SkPipeline
 
 from .artifacts import load_artifact
+from .calibration import apply_logistic
 from .features import risk_level
 
 logger = logging.getLogger(__name__)
@@ -43,7 +44,7 @@ def prepare_input(raw_input: dict) -> pd.DataFrame:
 def get_shap_values(pipeline, metadata: dict, df_raw: pd.DataFrame):
     """Real SHAP values for one customer, or None if unsupported — never fake."""
     try:
-        from .modeling import _get_explainer  # explainer dispatch lives with training code
+        from .modeling import shap_values_of  # explainer dispatch lives with training code
 
         prep = SkPipeline(pipeline.steps[:-1])
         model = pipeline.named_steps["model"]
@@ -65,24 +66,26 @@ def get_shap_values(pipeline, metadata: dict, df_raw: pd.DataFrame):
         if background is None:
             return None
 
-        explainer = _get_explainer(model, np.asarray(background, dtype=float))
-        vals = explainer.shap_values(np.asarray(transformed, dtype=float))
-        if isinstance(vals, list):
-            vals = vals[1]
-        vals = np.asarray(vals)
-        if vals.ndim == 3:
-            vals = vals[:, :, 1]
+        vals = shap_values_of(model, np.asarray(transformed, dtype=float),
+                              np.asarray(background, dtype=float))
         return {names[j]: float(vals[0, j]) for j in range(len(names))}
     except Exception as e:
         logger.warning("SHAP unavailable: %s", e)
         return None
 
 
+def calibrated(scores, metadata: dict):
+    """Probabilities from raw model scores. An artifact trained before calibration
+    (DEC-021) has none recorded, and its threshold belongs to the raw scores."""
+    params = metadata.get("calibration")
+    return apply_logistic(scores, params) if params else np.asarray(scores, dtype=float)
+
+
 def predict(raw_input: dict) -> dict:
     pipeline, threshold, metadata = load_artifact()
 
     df = pd.DataFrame([raw_input])
-    prob = float(pipeline.predict_proba(df)[:, 1][0])
+    prob = float(calibrated(pipeline.predict_proba(df)[:, 1], metadata)[0])
     pred = int(prob >= threshold)
 
     return {

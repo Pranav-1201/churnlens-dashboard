@@ -24,14 +24,27 @@ def _logit(p):
     return np.log(p / (1 - p))
 
 
+def logistic_params(scores, y_true) -> dict:
+    """The logistic calibrator as plain numbers, so the artifact can store it."""
+    # C is large on purpose: two parameters, no shrinkage wanted.
+    y = np.asarray(y_true).astype(int)
+    model = LogisticRegression(C=1e6).fit(_logit(scores).reshape(-1, 1), y)
+    return {"method": "logistic", "slope": float(model.coef_[0, 0]),
+            "intercept": float(model.intercept_[0])}
+
+
+def apply_logistic(scores, params: dict):
+    """Calibrated probabilities for raw scores, from logistic_params()."""
+    return 1 / (1 + np.exp(-(params["intercept"] + params["slope"] * _logit(scores))))
+
+
 def fit_calibrator(scores, y_true, method="logistic"):
     """Returns a function that maps raw scores to calibrated probabilities."""
     s = np.asarray(scores, dtype=float)
     y = np.asarray(y_true).astype(int)
     if method == "logistic":
-        # C is large on purpose: two parameters, no shrinkage wanted.
-        model = LogisticRegression(C=1e6).fit(_logit(s).reshape(-1, 1), y)
-        return lambda x: model.predict_proba(_logit(x).reshape(-1, 1))[:, 1]
+        params = logistic_params(s, y)
+        return lambda x: apply_logistic(x, params)
     if method == "isotonic":
         iso = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip").fit(s, y)
         return lambda x: iso.predict(np.asarray(x, dtype=float))
