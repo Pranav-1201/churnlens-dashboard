@@ -26,7 +26,7 @@ const NUMBERS: [keyof CustomerText, string][] = [
   ["tenure", ""], ["MonthlyCharges", CURRENCY], ["TotalCharges", CURRENCY],
 ];
 const PROBLEMS: Record<ScoreProblem, string> = {
-  unreachable: "The scoring service could not be reached. The recorded customers above still work, because they need no service.",
+  unreachable: "The scoring service could not be reached. The recorded customers still work, because they need no service.",
   busy: "Too many requests in a short time. Wait a minute, then try again.",
   invalid: "The service refused these values. Check the inputs and try again.",
   failed: "The scoring service answered with an error. Try again in a moment.",
@@ -172,7 +172,7 @@ function Tool({ results }: { results: PipelineResults }) {
     setStatus("scoring");
     // On a phone the result is above the form, so bring the visitor to it.
     answer.current?.focus({ preventScroll: true });
-    answer.current?.scrollIntoView({ block: "nearest" });
+    if (answer.current && answer.current.getBoundingClientRect().top < 0) answer.current.scrollIntoView({ block: "start" });
     try {
       const result = await scoreCustomer(
         { ...customer, tenure: Number(text.tenure), MonthlyCharges: Number(text.MonthlyCharges), TotalCharges: Number(text.TotalCharges) },
