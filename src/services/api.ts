@@ -1,55 +1,11 @@
 /**
- * api.ts — FINAL MERGED VERSION
- * Combines:
- * - Claude async pipeline system ✅
- * - Your retry + fallback logic ✅
- * - Clean typing + full backend mapping ✅
- * - Reactive base URL ✅
- * - Graceful error handling ✅
+ * api.ts - the shapes the API and the results file use, and the calls that run the pipeline.
+ * Scoring one customer is in score.ts.
  */
+import type { CustomerShapRow, ModelMetric } from "@/types/api";
 
-import axios, { AxiosInstance, AxiosError } from "axios";
-import { CustomerShapRow, ModelMetric } from "@/types/api";
-
-// ============================================
-// BASE CONFIG (AXIOS + FETCH SUPPORT)
-// ============================================
-
-let BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_API_BASE_URL ||
-  "http://localhost:8000";
-
-const api: AxiosInstance = axios.create({
-  baseURL: BASE_URL,
-  timeout: 30000,
-  headers: { "Content-Type": "application/json" },
-});
-
-/** Update the base URL at runtime (called from Settings / pipelineStore) */
-export function setBaseUrl(url: string) {
-  BASE_URL = url;
-  api.defaults.baseURL = url;
-}
-
-// Retry interceptor (from your original — KEEP)
-api.interceptors.response.use(
-  (response) => response,
-  async (error: AxiosError) => {
-    const config = error.config as (NonNullable<AxiosError["config"]> & { _retryCount?: number }) | undefined;
-    if (!config) return Promise.reject(error);
-
-    config._retryCount = config._retryCount || 0;
-
-    if (config._retryCount < 2 && !error.response) {
-      config._retryCount++;
-      await new Promise((r) => setTimeout(r, 800 * config._retryCount));
-      return api(config);
-    }
-
-    return Promise.reject(error);
-  }
-);
+export const apiBaseUrl = (): string =>
+  import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
 // ============================================
 // TYPES
@@ -70,39 +26,6 @@ export interface JobStatus {
   elapsed: number | null;
 }
 
-
-
-export interface MetricsResponse {
-  models: ModelMetric[];
-  best_model: string;
-  best_threshold: number;
-  cost_fn: number;
-  cost_fp: number;
-}
-
-export interface ShapFeature {
-  feature: string;
-  importance: number;
-}
-
-export interface CustomerShap {
-  index: number;
-  customer: Record<string, unknown>;
-  probability: number;
-  prediction: number;
-  risk_level: string;
-  threshold_used: number;
-  shap_values: Record<string, number>;
-}
-
-export interface EDAResponse {
-  total_customers: number;
-  churn_rate: number;
-  churn_count: number;
-  retain_count: number;
-  by_contract: { Contract: string; churn_rate: number }[];
-}
-
 export interface EDAInfo {
   total_customers: number;
   churn_rate: number;
@@ -113,6 +36,16 @@ export interface EDAInfo {
     Contract: string;
     churn_rate: number;
   }[];
+
+  tenure_distribution?: ChurnBin[];
+  monthly_charges_distribution?: ChurnBin[];
+}
+
+/** `bin` is a pandas interval such as "(7.2, 14.4]". */
+export interface ChurnBin {
+  bin: string;
+  customers: number;
+  churn_rate: number;
 }
 
 export interface DatasetInfo {
@@ -225,7 +158,7 @@ export interface PipelineResults {
 // ============================================
 
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await fetch(`${apiBaseUrl()}${path}`, {
     ...options,
     headers: { "Content-Type": "application/json", ...options?.headers },
   });
@@ -247,7 +180,7 @@ export async function startPipeline(file: File): Promise<JobResponse> {
   form.append("file", file);
   form.append("use_demo", "false");
 
-  const res = await fetch(`${BASE_URL}/run-pipeline`, {
+  const res = await fetch(`${apiBaseUrl()}/run-pipeline`, {
     method: "POST",
     body: form,
   });
@@ -260,7 +193,7 @@ export async function startPipelineDemo(): Promise<JobResponse> {
   const form = new FormData();
   form.append("use_demo", "true");
 
-  const res = await fetch(`${BASE_URL}/run-pipeline`, {
+  const res = await fetch(`${apiBaseUrl()}/run-pipeline`, {
     method: "POST",
     body: form,
   });
@@ -277,27 +210,6 @@ export async function getPipelineResults(
   jobId: string
 ): Promise<PipelineResults> {
   return apiFetch(`/results/${jobId}`);
-}
-
-// ============================================
-// DASHBOARD DATA
-// ============================================
-
-export async function getMetrics(): Promise<MetricsResponse> {
-  return apiFetch("/metrics");
-}
-
-export async function getShapGlobal(): Promise<ShapFeature[]> {
-  const data = await apiFetch<{ shap_global: ShapFeature[] }>("/shap-global");
-  return data.shap_global;
-}
-
-export async function getCustomerShap(index: number): Promise<CustomerShap> {
-  return apiFetch(`/shap/${index}`);
-}
-
-export async function getEDA(): Promise<EDAResponse> {
-  return apiFetch("/eda");
 }
 
 // ============================================
@@ -333,47 +245,3 @@ export interface PredictionResult {
   threshold_used: number;
   shap_values: Record<string, number>;
 }
-
-export async function predictChurn(
-  customer: CustomerInput
-): Promise<PredictionResult> {
-  const r = await api.post("/predict", customer);
-  return r.data;
-}
-
-// ============================================
-// HEALTH — graceful error handling
-// ============================================
-
-export const checkHealth = async (): Promise<{ status: string }> => {
-  try {
-    const r = await api.get("/health");
-    return r.data;
-  } catch {
-    return { status: "error" };
-  }
-};
-
-/** What GET /health reports about the running backend (see backend/main.py). */
-export interface HealthResponse {
-  status: string;
-  sklearn_version: string;
-  python: string;
-  feature_count: number;
-  model_name: string | null;
-  app_git_commit: string;
-  artifact_git_commit: string | null;
-  artifact_trained_at: string | null;
-  artifact_age_seconds: number | null;
-}
-
-/** Full health payload. Rejects when the backend is unreachable or unhealthy (503). */
-export async function getHealth(): Promise<HealthResponse> {
-  const r = await api.get<HealthResponse>("/health");
-  return r.data;
-}
-
-// There is deliberately no local/offline prediction: a client-side formula would be a
-// made-up score shown as a model result. Without the backend the UI says so.
-
-export default api;

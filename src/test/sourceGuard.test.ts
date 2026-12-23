@@ -15,8 +15,8 @@ import { describe, expect, it } from "vitest";
 
 const SRC = join(__dirname, "..");
 
-/** Generated UI primitives and tests are not part of "what a visitor reads as data". */
-const SKIP = [join(SRC, "components", "ui"), join(SRC, "test")];
+/** Tests are not part of "what a visitor reads as data". */
+const SKIP = [join(SRC, "test")];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -41,10 +41,15 @@ function offenders(pattern: RegExp): string[] {
 }
 
 describe("source guard: no invented data", () => {
-  it("scans a believable number of files (a zero here would prove nothing)", () => {
-    // Measured 45 first-party files outside components/ui and tests when this was written.
-    expect(sourceFiles(SRC).length).toBeGreaterThanOrEqual(40);
-    expect(sourceFiles(join(SRC, "pages")).length).toBeGreaterThan(15);
+  it("scans every page and the code behind it (scanning nothing would prove nothing)", () => {
+    const scanned = sourceFiles(SRC).map((f) => relative(SRC, f).replace(/\\/g, "/"));
+    for (const page of ["Home", "Decide", "Customer", "Evidence", "Method", "About"]) {
+      expect(scanned).toContain(`pages/${page}.tsx`);
+    }
+    expect(scanned).toEqual(expect.arrayContaining([
+      "components/RiskStrip.tsx", "components/ProfitChart.tsx", "hooks/useScenario.ts",
+      "lib/scenario.ts", "lib/decision.ts", "services/score.ts", "stores/pipelineStore.ts",
+    ]));
   });
 
   it("no page, hook, service or store uses Math.random", () => {

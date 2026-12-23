@@ -77,7 +77,7 @@ function Result({ shown, results, stale }: { shown: Shown; results: PipelineResu
           This is a real customer from the held-out data, who {recorded.customer.Churn ? "left" : "stayed"}.
         </p>
       )}
-      <h3 className="mt-8 text-xl">What moved the score</h3>
+      <h2 className="mt-8 text-xl">What moved the score</h2>
       {reasons.length > 0 ? (
         <>
           <p className="mb-4 mt-1 text-sm text-muted-foreground">
