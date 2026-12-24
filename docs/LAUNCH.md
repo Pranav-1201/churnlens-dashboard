@@ -7,7 +7,7 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 | # | Item | Who | Evidence |
 |---|---|---|---|
 | 1 | All five required checks are green on `main` | CI | Green on the head of each merged pull request (#26, #30, #31, #33, #34), 2026-12-24 |
-| 2 | Accounts at the static host and the container host exist | You | |
+| 2 | Accounts at the static host and the container host exist | You | 2026-12-24: Cloudflare Pages and Render |
 | 3 | The accessibility check of Phase 5 reports no serious violation | CI (`e2e/accessibility.spec.ts`) | Added in PR #38, merged only when it passes |
 | 4 | The About page has its contact details | Email and LinkedIn are there (2026-12-24). Open: a résumé without a phone number | |
 | 5 | The GitHub repository description names the current model | You | 2026-12-24 |
@@ -26,11 +26,11 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 
 | # | Check | Evidence |
 |---|---|---|
-| 11 | Both addresses use HTTPS, and HTTP redirects to it | |
+| 11 | Both addresses use HTTPS, and HTTP redirects to it | 2026-12-24: 301 on both |
 | 12 | `/health` answers 200 with the expected `app_git_commit` and model name | 2026-12-24: `ccca8e9`, Logistic Regression |
-| 13 | An `OPTIONS /predict` from the site's origin is allowed, from another origin it is not | |
+| 13 | An `OPTIONS /predict` from the site's origin is allowed, from another origin it is not | 2026-12-24: 200 and 400 |
 | 14 | `/run-pipeline` and `/upload` are refused, and `/docs` is not served | 2026-12-24: 403, 403, 404 |
-| 15 | Every page works on a phone and on a computer. A customer can be scored, also after the API has slept | |
+| 15 | Every page works on a phone and on a computer. A customer can be scored, also after the API has slept | 2026-12-24, computer only: pages, an old address, a shared link and one scoring. Open: a real phone, and after sleep |
 | 16 | Time until the first score after sleep, and when awake | |
 | 17 | A shared link shows its own answer, and its preview shows the picture | |
 | 18 | The privacy page still describes what is stored, including at the hosts | |
@@ -40,9 +40,9 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 
 ## The live API
 
-Render, free plan (0.1 processor, 512 MB), Singapore, since 2026-12-24: `https://churnlens-api-46di.onrender.com`. The address without `-46di` belongs to somebody else. Settings: Docker, `backend/Dockerfile`, branch `main`, health check `/health`, and the variables `CHURNLENS_ENV=production`, `PORT=8000`, `CHURNLENS_TRUSTED_PROXIES=3`. `CORS_ORIGINS` follows when the website has its address.
+Render, free plan (0.1 processor, 512 MB), Singapore, since 2026-12-24: `https://churnlens-api-46di.onrender.com`. The address without `-46di` belongs to somebody else. Settings: Docker, `backend/Dockerfile`, branch `main`, health check `/health`, and the variables `CHURNLENS_ENV=production`, `PORT=8000`, `CHURNLENS_TRUSTED_PROXIES=3`, `CORS_ORIGINS=https://churnlens.pages.dev`.
 
-- It is built from the public repository address without access to the GitHub account, so a merge does not deploy it. Use "Manual Deploy".
+- Every merge to `main` deploys it.
 - Scoring while awake: 0.23 to 0.46 seconds in five requests, measured from India.
 - Request limit: 300 requests in about 5 seconds, each with another forged `X-Forwarded-For`.
 
@@ -54,6 +54,14 @@ Render, free plan (0.1 processor, 512 MB), Singapore, since 2026-12-24: `https:/
 
 So 3 is the visitor's own address. Measure again if the API gets its own domain or another host.
 - Memory use is not shown on the free plan.
+
+## The live website
+
+Cloudflare Pages, free plan, since 2026-12-24: `https://churnlens.pages.dev`. Every merge to `main` deploys it. Build command `npm ci && npm run build`, output `dist`, variables `NODE_VERSION=20`, `SKIP_DEPENDENCY_INSTALL=1` (otherwise the host may install the Python packages too), `VITE_API_BASE_URL=https://churnlens-api-46di.onrender.com`, `VITE_READ_ONLY=true`, `SITE_URL=https://churnlens.pages.dev`.
+
+- Checked: all seven pages answer 200 with their text, an unknown address answers 404, the safety headers are sent, files with a hash in their name are cached for a year.
+- Other branches get a preview address of their own. Scoring does not work there, because the API accepts the main address only.
+- Web Analytics is off. Turning it on would make the privacy page untrue.
 
 ## Load
 

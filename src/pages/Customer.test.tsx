@@ -54,6 +54,21 @@ describe("recorded customers", () => {
 });
 
 describe("a customer the visitor describes", () => {
+  it("has a total that follows the months and the monthly charge, until the visitor types one", async () => {
+    scoreCustomer.mockResolvedValue(answer());
+    show();
+    edit(/Monthly charge/, "80.5");
+    edit(/Months as a customer/, "3");
+    expect(screen.getByLabelText(/Total charged/)).toHaveValue("241.5");
+    edit(/Months as a customer/, "x");
+    expect(screen.getByLabelText(/Total charged/)).toHaveValue("241.5");
+    edit(/Months as a customer/, "4");
+    edit(/Total charged/, "300");
+    score();
+    await vi.waitFor(() => expect(scoreCustomer).toHaveBeenCalled());
+    expect(scoreCustomer.mock.calls[0][0]).toMatchObject({ tenure: 4, MonthlyCharges: 80.5, TotalCharges: 300 });
+  });
+
   it("is sent with the edited values, and services follow the internet choice", async () => {
     scoreCustomer.mockResolvedValue(answer());
     show();
