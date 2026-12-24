@@ -26,6 +26,8 @@ Usable from 320 px. The menu folds behind a button below 1024 px. Text columns s
 | State | What the visitor sees |
 |---|---|
 | Results loading | Grey placeholder and the words "Loading the results" |
+| Page arrived, app not ready | The finished page with its starting answer; its inputs and buttons are off, so nothing typed is lost |
+| Shared link, app not ready | "Working out the answer for this link", never the answer to other inputs |
 | Results missing | What failed and a button to try again |
 | Scoring service asleep | After four seconds: that it is waking and can take about a minute |
 | Scoring service unreachable | That it could not be reached, a retry button, and the recorded customers, which need no service |

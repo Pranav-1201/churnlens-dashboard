@@ -1,6 +1,6 @@
 // Writes every public page as HTML, so its text is there without JavaScript (roadmap Phase 6).
 // Runs after both Vite builds; see "build" in package.json.
-//   SITE_URL=https://example.com   optional: adds canonical links, og:url and a sitemap
+//   SITE_URL=https://example.com   optional: adds canonical links, the preview picture and a sitemap
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -37,14 +37,23 @@ for (const path of PUBLIC_PATHS) {
   if (/Loading the|did not load|Page not found|NaN|undefined/.test(html)) throw new Error(`${path}: rendered without its content`);
   const title = `${textOf(html, /<h1[^>]*>([\s\S]*?)<\/h1>/, path)} | ChurnLens`;
   const lead = textOf(html, /<\/h1><p[^>]*>([\s\S]*?)<\/p>/, path);
-  let out = replaceOnce(template, '<div id="root"></div>', `<div id="root">${html}</div>`);
+  // Until the app takes over, a control would lose what is typed into it, so none can be used yet.
+  const still = html.replace(/<(input|select|button)(?=[\s>])(?![^>]*\sdisabled)/g, '<$1 disabled=""');
+  let out = replaceOnce(template, '<div id="root"></div>', `<div id="root">${still}</div>`);
   out = replaceOnce(out, /<title>[^<]*<\/title>/, `<title>${title}</title>`);
   out = replaceOnce(out, /<meta name="description"[^>]*>/, `<meta name="description" content="${lead}" />`);
   out = replaceOnce(out, /<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${title}" />`);
   out = replaceOnce(out, /<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${lead}" />`);
   if (site) {
     const url = `${site}${path}`;
-    out = replaceOnce(out, "</head>", `  <link rel="canonical" href="${url}" />\n    <meta property="og:url" content="${url}" />\n  </head>`);
+    const tags = [
+      `<link rel="canonical" href="${url}" />`,
+      `<meta property="og:url" content="${url}" />`,
+      `<meta property="og:image" content="${site}/preview.png" />`,
+      '<meta property="og:image:alt" content="Customers by churn probability, with the line from which an offer pays" />',
+    ];
+    out = replaceOnce(out, "</head>", `  ${tags.join("\n    ")}\n  </head>`);
+    out = replaceOnce(out, 'name="twitter:card" content="summary"', 'name="twitter:card" content="summary_large_image"');
   }
   writeFileSync(path === "/" ? "dist/index.html" : `dist${path}.html`, out);
 }

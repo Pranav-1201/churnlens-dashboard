@@ -92,6 +92,8 @@ jobs:
           check /about "About ChurnLens</h1>"
           check /privacy "Privacy</h1>"
           check /decide '<link rel="canonical" href="https://example.com/decide" />'
+          check /decide '<meta property="og:image" content="https://example.com/preview.png" />'
+          curl -sf -o /dev/null http://localhost:8080/preview.png
           check /sitemap.xml "<loc>https://example.com/evidence</loc>"
           check /nowhere '<div id="root"></div>'
           status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/nowhere)
