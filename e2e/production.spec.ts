@@ -75,7 +75,7 @@ test.describe("production mode shows the product", () => {
 
   // Roadmap 2b / DEC-011: a free API instance sleeps when idle, so no chart may wait for it.
   for (const route of ["/dashboard/threshold", "/dashboard/business"]) {
-    test(`${route} draws its cost curve with the API unreachable`, async ({ page }) => {
+    test(`${route} draws its profit curve with the API unreachable`, async ({ page }) => {
       await page.route("http://localhost:8000/**", (r) => r.abort());
       await page.goto(route);
       await expect(page.locator("svg.recharts-surface").first()).toBeVisible();

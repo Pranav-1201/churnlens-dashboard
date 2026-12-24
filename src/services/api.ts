@@ -123,33 +123,7 @@ export interface DatasetInfo {
   churn_rate: number;
 }
 
-/** One real point on the cost-vs-threshold curve. Computed by the backend from
- *  out-of-fold validation predictions via an exact confusion matrix — never
- *  interpolated or simulated on the client (see AUDIT.md §4.B). */
-export interface ThresholdPoint {
-  threshold: number;
-  precision: number;
-  recall: number;
-  f1: number;
-  tp: number;
-  fp: number;
-  fn: number;
-  tn: number;
-  cost: number;
-}
-
-export interface ThresholdCurveResponse {
-  source: "validation_oof";
-  model: string;
-  cost_fn: number;
-  cost_fp: number;
-  curve: ThresholdPoint[];
-  optimal: ThresholdPoint;
-  locked_threshold: number;
-  note?: string;
-}
-
-/** How the FN/FP costs were set: averages measured on the dataset, multiplied by assumptions
+/** How the customer value (cost_fn) and the offer cost (cost_fp) were set: averages measured on the dataset, multiplied by assumptions
  *  (margin, discount, offer length) from backend/config.yaml. */
 export interface CostDerivation {
   method: string;
@@ -164,22 +138,18 @@ export interface CostDerivation {
   cost_fp_formula?: string;
 }
 
-export interface CostSensitivityPoint {
-  ratio: number;
-  cost_fn: number;
-  cost_fp: number;
-  optimal_threshold: number;
-  optimal_cost: number;
-  recall_at_optimal: number;
-  precision_at_optimal: number;
+export interface ReliabilityBin {
+  n: number;
+  predicted: number;
+  observed: number;
+  gap: number;
 }
 
-export interface CostSensitivityResponse {
-  source: "validation_oof";
-  model: string;
-  cost_fp: number;
-  points: CostSensitivityPoint[];
-  cost_derivation?: CostDerivation;
+export interface Reliability {
+  bins: ReliabilityBin[];
+  max_gap: number;
+  brier: number;
+  log_loss: number;
 }
 
 /** The selected model's out-of-fold predictions on the training split. */
@@ -196,8 +166,27 @@ export interface PipelineResults {
   best_model: string;
   best_threshold: number;
 
+  /** Value kept when a leaving customer stays. */
   cost_fn: number;
+  /** Cost of one offer. */
   cost_fp: number;
+  /** Share of offers that work: an example assumption, not measured. */
+  save_rate: number;
+
+  /** How the model was chosen (DEC-022). */
+  selection?: { metric: string; rule: string; lowest_log_loss: string; n_repeats: number };
+
+  /** 95% ranges for the shipped values, from resampled validation customers. */
+  decision?: {
+    interval: { level: number; profit: [number, number]; best_threshold: [number, number] };
+    interval_note: string;
+  };
+
+  calibration?: { method: string; before: Reliability; after: Reliability };
+
+  /** Out-of-fold curves of the selected model. */
+  roc_curve?: { points: { fpr: number; tpr: number }[] };
+  pr_curve?: { base_rate: number; points: { recall: number; precision: number }[] };
 
   shap_global: {
     feature: string;
@@ -209,8 +198,6 @@ export interface PipelineResults {
   dataset_info: DatasetInfo;
 
   eda: EDAInfo;
-
-  threshold_curve?: ThresholdCurveResponse;
 
   validation_oof?: ValidationOof;
 
@@ -225,7 +212,9 @@ export interface PipelineResults {
     threshold: number;
     /** [[tn, fp], [fn, tp]] */
     test_confusion_matrix_at_threshold: number[][];
-    test_cost_at_threshold: number;
+    test_profit_at_threshold: number;
+    test_profit_contact_everybody: number;
+    test_max_calibration_gap: number;
     test_roc_auc: number;
     protocol: string;
   };
@@ -309,39 +298,6 @@ export async function getCustomerShap(index: number): Promise<CustomerShap> {
 
 export async function getEDA(): Promise<EDAResponse> {
   return apiFetch("/eda");
-}
-
-/**
- * Fetch the REAL cost-vs-threshold curve for the selected model.
- *
- * The FN/FP costs are sent to the backend, which re-evaluates the stored
- * out-of-fold validation predictions at every threshold and returns exact
- * confusion-matrix costs. The pages compute the same curve in the browser
- * (src/lib/costCurve.ts) and use this only when a result has no predictions.
- */
-export async function getThresholdCurve(
-  costFn?: number,
-  costFp?: number
-): Promise<ThresholdCurveResponse> {
-  const params = new URLSearchParams();
-  if (costFn != null) params.set("cost_fn", String(costFn));
-  if (costFp != null) params.set("cost_fp", String(costFp));
-  const qs = params.toString();
-  return apiFetch(`/threshold-curve${qs ? `?${qs}` : ""}`);
-}
-
-/**
- * Fetch the cost-ratio sensitivity sweep: how the cost-optimal threshold and its
- * cost move as FN/FP varies. Computed by the backend from the same out-of-fold
- * predictions via the real cost curve — no client-side modelling.
- */
-export async function getCostSensitivity(
-  costFp?: number
-): Promise<CostSensitivityResponse> {
-  const params = new URLSearchParams();
-  if (costFp != null) params.set("cost_fp", String(costFp));
-  const qs = params.toString();
-  return apiFetch(`/cost-sensitivity${qs ? `?${qs}` : ""}`);
 }
 
 // ============================================

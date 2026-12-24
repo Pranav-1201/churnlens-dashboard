@@ -124,6 +124,23 @@ def feature_names_of(pipeline: Pipeline) -> list[str]:
     raise ValueError("Cannot determine feature names for this pipeline")
 
 
+def source_features_of(pipeline: Pipeline) -> list[str]:
+    """For each input of the final model, the feature it was encoded from.
+
+    Same length and order as feature_names_of(). One-hot columns repeat their feature.
+    """
+    if "encode" not in pipeline.named_steps:
+        return feature_names_of(pipeline)
+    sources = []
+    for name, transformer, columns in pipeline.named_steps["encode"].transformers_:
+        if name == "num":
+            sources += list(columns)
+        elif name == "cat":
+            for column, categories in zip(columns, transformer.categories_):
+                sources += [column] * len(categories)
+    return [str(s).replace(" ", "_") for s in sources]
+
+
 def risk_level(prob: float, threshold: float) -> str:
     """Risk band derived from the actual decision threshold (AUDIT.md §4.F).
 

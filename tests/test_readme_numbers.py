@@ -1,47 +1,65 @@
-"""Roadmap Q5: the README's headline result numbers must match the shipped artifact.
+"""Roadmap Q5: the README's headline result numbers must match the shipped results.
 
-The README once quoted results priced at the old fixed 10,000/500 costs while the deployed
-model used the derived 730/39 costs, and nothing noticed. This test reads the artifact's own
-recorded final evaluation and fails when the README disagrees (or quotes a known-stale figure).
+The README once quoted results from an older cost basis and nothing noticed. This test reads
+the committed results and fails when the README disagrees or repeats a replaced figure.
 """
+import json
 import os
 
 from churn_intel import artifacts
 
 README = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")
 
-# Figures that were correct only under the old fixed 10,000/500 cost basis.
-STALE_FIGURES = ("1,025,500", "606,000", "1,618,500")
+SNAPSHOT = os.path.join(os.path.dirname(README), "models", "results_snapshot.json")
+
+# Headline figures of the cost model that DEC-022 replaced.
+STALE_FIGURES = ("32,321", "75,439", "43,118", "125,093")
 
 
-def readme_problems(text: str, final_evaluation: dict) -> list[str]:
-    """Human-readable list of README/artifact disagreements (empty means consistent)."""
-    problems = []
-    expected = {
-        "test cost at the locked threshold": f"{final_evaluation['test_cost_at_threshold']:,}",
-        "test cost at threshold 0.5": f"{final_evaluation['test_cost_at_default_0_5']:,}",
-        "test ROC-AUC": f"{final_evaluation['test_roc_auc']}",
+def expected_figures(results: dict) -> dict[str, str]:
+    test, chosen = results["final_evaluation"], results["decision"]["at_locked"]
+    figures = {
+        "test profit": f"{test['test_profit_at_threshold']:,.0f}",
+        "test profit when everybody is contacted": f"{test['test_profit_contact_everybody']:,.0f}",
+        "test ROC-AUC": f"{test['test_roc_auc']}",
+        "validation profit": f"{chosen['profit']:,.0f}",
+        "share of customers contacted": f"{chosen['contacted_share']:.1%}",
     }
-    for label, figure in expected.items():
-        if figure not in text:
-            problems.append(f"README does not state the {label} ({figure})")
-    for stale in STALE_FIGURES:
-        if stale in text:
-            problems.append(f"README still quotes the stale figure {stale}")
-    return problems
+    for m in results["models"]:
+        figures[f"log loss of {m['name']}"] = f"{m['log_loss_mean']:.4f} ± {m['log_loss_std']:.4f}"
+        figures[f"profit of {m['name']}"] = f"{m['profit']:,.0f}"
+    return figures
 
 
-def test_readme_numbers_match_the_shipped_artifact():
-    _, _, metadata = artifacts.load_artifact()
+def readme_problems(text: str, results: dict) -> list[str]:
+    """Human-readable list of disagreements (empty means consistent)."""
+    return [
+        f"README does not state the {label} ({figure})"
+        for label, figure in expected_figures(results).items() if figure not in text
+    ] + [f"README still quotes the stale figure {f}" for f in STALE_FIGURES if f in text]
+
+
+def _results():
+    with open(SNAPSHOT, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def test_readme_numbers_match_the_shipped_results():
     with open(README, encoding="utf-8") as fh:
-        text = fh.read()
-    assert readme_problems(text, metadata["final_evaluation"]) == []
+        assert readme_problems(fh.read(), _results()) == []
+
+
+def test_the_results_belong_to_the_shipped_artifact():
+    _, threshold, metadata = artifacts.load_artifact()
+    results = _results()
+    assert metadata["final_evaluation"] == results["final_evaluation"]
+    assert (metadata["model_name"], threshold) == (results["best_model"], results["best_threshold"])
 
 
 def test_checker_catches_stale_and_missing_numbers():
-    evaluation = {"test_cost_at_threshold": 32321, "test_cost_at_default_0_5": 75439, "test_roc_auc": 0.8408}
-    stale_readme = "test cost 419,500 vs 1,025,500 at the default threshold, ROC-AUC 0.8408"
-    problems = readme_problems(stale_readme, evaluation)
-    assert any("32,321" in p for p in problems)
-    assert any("1,025,500" in p for p in problems)
-    assert readme_problems("32,321 and 75,439 and 0.8408", evaluation) == []
+    results = _results()
+    good = " ".join(expected_figures(results).values())
+    assert readme_problems(good, results) == []
+    assert readme_problems(good + " 32,321", results) == ["README still quotes the stale figure 32,321"]
+    profit = f"{results['final_evaluation']['test_profit_at_threshold']:,.0f}"
+    assert any("test profit (" in p for p in readme_problems(good.replace(profit, ""), results))

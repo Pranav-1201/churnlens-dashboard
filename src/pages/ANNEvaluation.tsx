@@ -3,12 +3,12 @@
  *
  * Shows only what was actually recorded for the ANN: the seeded training run exported to
  * src/data/ann_history.json by backend/export_ann_history.py. That run recorded a test
- * ROC-AUC and its loss history. It did not record a confusion matrix, a cost, an accuracy
+ * ROC-AUC and its loss history. It did not record a confusion matrix, a profit, an accuracy
  * or ROC points, so none of those are shown (earlier versions drew a formula ROC curve and
  * printed a cost that matched neither cost basis; see AUDIT / roadmap findings N2).
  *
  * The comparison is like for like: the ANN's test ROC-AUC against the pipeline's test
- * ROC-AUC (ModelMetric.roc_auc is the held-out test score).
+ * ROC-AUC (final_evaluation, the selected model only).
  */
 
 import { MetricCard } from "@/components/DashboardCards";
@@ -19,7 +19,8 @@ export default function ANNEvaluation() {
   const { results } = usePipelineResults();
 
   const bestModel = results?.models.find((m) => m.status === "Selected");
-  const diff = bestModel ? annHistory.test_auc - bestModel.roc_auc : null;
+  const testAuc = results?.final_evaluation?.test_roc_auc;
+  const diff = testAuc !== undefined ? annHistory.test_auc - testAuc : null;
   const insideSpread = diff !== null && bestModel ? Math.abs(diff) <= bestModel.cv_std : null;
   const recordedOn = annHistory.generated_at.slice(0, 10);
 
@@ -46,7 +47,7 @@ export default function ANNEvaluation() {
         <h3 className="font-semibold text-foreground mb-3">
           ANN vs {bestModel ? bestModel.name : "the selected model"} (test ROC-AUC)
         </h3>
-        {bestModel && diff !== null ? (
+        {bestModel && testAuc !== undefined && diff !== null ? (
           <>
             <div className="grid grid-cols-3 gap-4 text-center">
               <div>
@@ -55,7 +56,7 @@ export default function ANNEvaluation() {
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">{bestModel.name}</p>
-                <p className="text-lg font-bold text-foreground">{bestModel.roc_auc.toFixed(4)}</p>
+                <p className="text-lg font-bold text-foreground">{testAuc.toFixed(4)}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Difference</p>
@@ -78,7 +79,7 @@ export default function ANNEvaluation() {
       <div className="glass-card p-5 border-l-2 border-l-warning">
         <p className="text-sm text-muted-foreground">
           <strong className="text-foreground">Not recorded:</strong> this run did not save a
-          confusion matrix, a business cost, an accuracy or ROC curve points for the ANN, so none
+          confusion matrix, a profit figure, an accuracy or ROC curve points for the ANN, so none
           are shown. The ANN is not part of the deployed pipeline, which is a scikit-learn pipeline
           without PyTorch.
         </p>

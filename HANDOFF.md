@@ -157,6 +157,13 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 
 ## 9. Session log (5-line handoff per session; newest first)
 
+**2026-12-23 (later) — model: `claude-opus-5-6` (Claude Code). Roadmap Phase 4: calibrated probabilities, expected profit, logistic regression (DEC-021 to DEC-023).**
+- Did: PR #24 (calibration and decision modules) and PR #25 (pipeline) are merged. Branch `phase-4/switch` holds the retrained model, the results, the profit pages, the browser port with its parity test, and the README; its pull request (#26) waits for the maintainer's review, because it changes the deployed model and every headline number.
+- Gates this session: pytest 190 passed, 1 deselected; vitest 55 passed in 8 files; `tsc` 0 errors; `eslint src` 0 errors, 7 warnings. `e2e` runs in CI only.
+- Also merged: PR #27 (npm advisories 36 to 9, three unused packages removed) and PR #28 (fastapi 0.168, starlette 1.11, pydantic 2.13; `pip-audit` 127 entries to 2, neither with a fix yet). The local `venv` still holds the old versions: run `venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt`.
+- Left: review and merge PR #26; the preview deployment (needs the maintainer's Cloudflare and Render accounts, a measured `CHURNLENS_TRUSTED_PROXIES`, a Content-Security-Policy); the major upgrades react-router 7, vite 8, vitest 5 and jsdom 31, which keep the `audit` job red; Dependabot #7 and #13; then Phase 5.
+- Watch out: after any retrain run `python backend/export_decision_parity.py` and update the README together. Local tree-model explanations need `shap`, which Windows Application Control blocks on this machine; logistic regression and CatBoost do not use it. Sections 0 to 8 of this file are historical.
+
 **2026-12-23 — model: `claude-opus-5-6` (Claude Code). Roadmap Phase 2 finished on branch `phase-2/remaining-honesty`.**
 - Did: found Phase 2 mostly built but uncommitted since 2026-11-18 and finished it. Generated, formula-built and typed-in values are gone; one currency; models are compared on validation figures only and test figures appear for the selected model alone (DEC-016); the dataset is credited to IBM (DEC-017, `data/README.md`); ANN and Optuna pages stay, on recorded files (DEC-018).
 - Gates this session: pytest 146 passed, 1 deselected (74% coverage); vitest 40 passed in 7 files; `tsc` exit 0, 107 files; `eslint src` 0 errors, 7 warnings; build OK. The Playwright suite was not run locally (low memory): read the CI `e2e` job on the pull request.

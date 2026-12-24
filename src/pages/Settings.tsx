@@ -6,20 +6,22 @@ import { Input } from '@/components/ui/input';
 import { Moon, Sun, Eye, EyeOff, Wifi, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { checkHealth } from '@/services/api';
+import { SuccessRateSlider } from '@/components/SuccessRateSlider';
+import { economicsProblem } from '@/lib/decision';
 
 export default function SettingsPage() {
-  const { isDark, toggleTheme, apiBaseUrl, setApiBaseUrl, fnCost, fpCost, setCosts, businessMode, toggleBusinessMode, backendConnected, setBackendConnected } = usePipelineStore();
+  const { isDark, toggleTheme, apiBaseUrl, setApiBaseUrl, customerValue, offerCost, saveRate, setEconomics, businessMode, toggleBusinessMode, backendConnected, setBackendConnected } = usePipelineStore();
   const [url, setUrl] = useState(apiBaseUrl);
-  const [fn, setFn] = useState(fnCost);
-  const [fp, setFp] = useState(fpCost);
+  const [value, setValue] = useState(customerValue);
+  const [offer, setOffer] = useState(offerCost);
   const [testing, setTesting] = useState(false);
 
-  // The costs arrive with the results, possibly after this page mounted (a direct visit).
-  // Without this the inputs would keep the pre-load values and "Update Costs" would send them.
+  // The values arrive with the results, possibly after this page mounted (a direct visit).
+  // Without this the inputs would keep the pre-load values and "Update" would save them.
   useEffect(() => {
-    setFn(fnCost);
-    setFp(fpCost);
-  }, [fnCost, fpCost]);
+    setValue(customerValue);
+    setOffer(offerCost);
+  }, [customerValue, offerCost]);
 
   const testConnection = async () => {
     setTesting(true);
@@ -84,37 +86,38 @@ export default function SettingsPage() {
       </ChartCard>
 
       <ChartCard
-        title="Cost Constants"
-        subtitle="Sent to the backend, which recomputes the cost curve on validation predictions"
+        title="What the profit figures assume"
+        subtitle="Used by the Threshold Optimization and Business Analysis pages"
       >
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-5">
+          <SuccessRateSlider />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-sm text-muted-foreground mb-1 block">FN Cost (missed churner)</label>
-              <Input type="number" min={1} value={fn} onChange={(e) => setFn(+e.target.value)} />
+              <label htmlFor="customer-value" className="text-sm text-muted-foreground mb-1 block">Value of a kept customer</label>
+              <Input id="customer-value" type="number" min={1} value={value} onChange={(e) => setValue(+e.target.value)} />
             </div>
             <div>
-              <label className="text-sm text-muted-foreground mb-1 block">FP Cost (false alarm)</label>
-              <Input type="number" min={1} value={fp} onChange={(e) => setFp(+e.target.value)} />
+              <label htmlFor="offer-cost" className="text-sm text-muted-foreground mb-1 block">Cost of one offer</label>
+              <Input id="offer-cost" type="number" min={1} value={offer} onChange={(e) => setOffer(+e.target.value)} />
             </div>
           </div>
           <Button
             onClick={() => {
-              if (fn <= 0 || fp <= 0) {
-                toast.error('Costs must be greater than zero');
+              const problem = economicsProblem({ value, offerCost: offer, saveRate });
+              if (problem) {
+                toast.error(problem);
                 return;
               }
-              setCosts(fn, fp);
-              toast.success('Costs updated — cost curve will be recomputed');
+              setEconomics({ value, offerCost: offer });
+              toast.success('Values updated');
             }}
             size="sm"
           >
-            Update Costs
+            Update Values
           </Button>
           <p className="text-xs text-muted-foreground">
-            The Threshold Optimization and Business Analysis pages re-request their curves from the
-            backend with these values. No retraining is needed — the stored out-of-fold predictions
-            are re-scored at every threshold.
+            The figures are recomputed in your browser from the model's validation predictions. The
+            live model keeps its own threshold.
           </p>
         </div>
       </ChartCard>

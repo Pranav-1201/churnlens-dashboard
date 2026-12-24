@@ -1,20 +1,17 @@
 /**
- * ModelComparison.tsx — FIXED
- *
- * Fixes:
- *  1. All <Bar> components now have a fill prop — charts were rendering black/invisible
- *  2. Leaderboard shows ALL models from pipeline, not just those with cost
- *  3. ROC-AUC bars now use CHART_COLORS properly
+ * ModelComparison.tsx - every model on validation (out-of-fold) figures, the basis of the choice.
  */
 
-import { ChartCard, StatusBadge } from "@/components/DashboardCards";
-import { usePipelineStore } from "@/stores/pipelineStore";
+import { ChartCard } from "@/components/DashboardCards";
+import { ValidationTable } from "@/components/ValidationTable";
+import { byLogLoss } from "@/lib/ranking";
+import { money } from "@/lib/format";
 import { usePipelineResults } from "@/hooks/usePipelineResults";
 import { CHART_COLORS } from "@/constants/chartColors";
 
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip,
-  ResponsiveContainer, CartesianGrid, Cell,
+  ResponsiveContainer, CartesianGrid, Cell, ErrorBar,
 } from "recharts";
 
 function NoData() {
@@ -41,25 +38,22 @@ function shortName(name: string) {
 }
 
 export default function ModelComparison() {
-  const { currency } = usePipelineStore();
   const { results, noData, isRunning } = usePipelineResults();
 
   if (noData)    return <NoData />;
   if (isRunning) return <div className="text-muted-foreground">Pipeline is running...</div>;
   if (!results)  return null;
 
-  const {
-    models = [],
-    best_model = "—",
-    best_threshold = 0,
-    cost_fn = 0,
-    cost_fp = 0,
-  } = results;
-
-  // Sort by cost (lowest = best). Models without cost go to end.
-  const sorted  = [...models].sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity));
-  const byAuc   = [...models].sort((a, b) => b.cv_mean - a.cv_mean);
-  const byCost  = models.filter((m) => m.cost != null);
+  const { models = [], selection } = results;
+  const ranked = byLogLoss(models);
+  const bars = ranked.map((m) => ({
+    name: shortName(m.name),
+    fullName: m.name,
+    selected: m.status === "Selected",
+    logLoss: m.log_loss_mean,
+    sd: m.log_loss_std,
+    profit: m.profit,
+  }));
 
   return (
     <div className="space-y-6">
@@ -68,7 +62,8 @@ export default function ModelComparison() {
       <div>
         <h2 className="text-xl font-medium">Model Comparison</h2>
         <p className="text-muted-foreground text-sm">
-          Best: <strong>{best_model}</strong> | Threshold: {best_threshold} | FN: {currency}{cost_fn.toLocaleString()} | FP: {currency}{cost_fp.toLocaleString()}
+          Selected: <strong>{results.best_model}</strong>, threshold {results.best_threshold}.{" "}
+          {selection?.rule}
         </p>
         <p className="text-muted-foreground text-xs mt-1">
           Every figure below is <strong>validation (out-of-fold)</strong>, the basis on which the
@@ -77,94 +72,40 @@ export default function ModelComparison() {
         </p>
       </div>
 
-      {/* LEADERBOARD TABLE */}
-      <ChartCard title="Leaderboard" subtitle="Ranked by validation (out-of-fold) cost">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border">
-                {["Rank", "Model", "CV ROC-AUC (mean ± std)", "Threshold", "Validation Cost", "Status"].map((h) => (
-                  <th key={h} className="text-left py-2 text-muted-foreground font-medium pr-4">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((m, i) => (
-                <tr
-                  key={m.name}
-                  className={`border-b border-border/30 ${
-                    m.status === "Selected"
-                      ? "bg-yellow-500/5 border-l-2 border-l-yellow-500"
-                      : ""
-                  }`}
-                >
-                  <td className="py-2.5 pr-4">
-                    {m.status === "Selected" ? "🏆" : i + 1}
-                  </td>
-                  <td className="py-2.5 pr-4 font-medium">{m.name}</td>
-                  <td className="py-2.5 pr-4">
-                    {m.cv_mean.toFixed(4)} ± {m.cv_std.toFixed(4)}
-                  </td>
-                  <td className="py-2.5 pr-4">{m.threshold ?? "—"}</td>
-                  <td className="py-2.5 pr-4">
-                    {m.cost != null ? `${currency}${m.cost.toLocaleString()}` : "—"}
-                  </td>
-                  <td className="py-2.5">
-                    <StatusBadge status={m.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <ChartCard title="Leaderboard" subtitle="Lowest log loss first. Differences smaller than the ± are not evidence that one model is better.">
+        <ValidationTable models={models} />
       </ChartCard>
 
-      {/* CHARTS — ROC AUC + COST */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-        {/* ✅ FIXED: fill={CHART_COLORS[0]} added */}
-        <ChartCard title="CV ROC-AUC Comparison" subtitle="Mean of the 5 cross-validation folds on the training split">
+        <ChartCard title="Log loss" subtitle="How good the probabilities are, lower is better; the lines show ± one SD">
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={byAuc.map((m) => ({ name: shortName(m.name), auc: m.cv_mean, fullName: m.name }))}>
+            <BarChart data={bars}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
               <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-              <YAxis domain={[0.7, 1]} tickFormatter={(v) => v.toFixed(2)} />
+              <YAxis domain={[0, "auto"]} width={70} tickFormatter={(v: number) => v.toFixed(2)} />
               <Tooltip
                 formatter={(v: number) => v.toFixed(4)}
                 labelFormatter={(_, payload) => payload?.[0]?.payload?.fullName ?? ""}
               />
-              <Bar dataKey="auc" radius={[4, 4, 0, 0]}>
-                {byAuc.map((m, i) => (
-                  <Cell
-                    key={m.name}
-                    fill={m.status === "Selected" ? "#f59e0b" : CHART_COLORS[i % CHART_COLORS.length]}
-                  />
-                ))}
+              <Bar dataKey="logLoss" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                <ErrorBar dataKey="sd" width={4} stroke="hsl(var(--foreground))" />
+                {bars.map((b) => <Cell key={b.fullName} fill={b.selected ? CHART_COLORS[2] : CHART_COLORS[0]} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
-
-        {/* ✅ FIXED: fill={CHART_COLORS[1]} added */}
-        <ChartCard title="Validation Cost Comparison" subtitle="Out-of-fold cost — the selection criterion">
+        <ChartCard title="Expected profit" subtitle="Validation customers, each model at the break-even threshold">
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={byCost.map((m) => ({ name: shortName(m.name), cost: m.cost, fullName: m.name }))}>
+            <BarChart data={bars}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
               <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-              <YAxis tickFormatter={(v) => `${currency}${(v / 1000).toFixed(0)}k`} />
+              <YAxis width={70} tickFormatter={(v: number) => money(v)} />
               <Tooltip
-                formatter={(v: number) => `${currency}${v.toLocaleString()}`}
+                formatter={(v: number) => money(v)}
                 labelFormatter={(_, payload) => payload?.[0]?.payload?.fullName ?? ""}
               />
-              <Bar dataKey="cost" radius={[4, 4, 0, 0]}>
-                {byCost.map((m, i) => (
-                  <Cell
-                    key={m.name}
-                    fill={m.status === "Selected" ? "#22c55e" : CHART_COLORS[(i + 2) % CHART_COLORS.length]}
-                  />
-                ))}
+              <Bar dataKey="profit" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                {bars.map((b) => <Cell key={b.fullName} fill={b.selected ? CHART_COLORS[2] : CHART_COLORS[0]} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>

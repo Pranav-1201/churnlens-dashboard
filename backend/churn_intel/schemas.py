@@ -91,21 +91,3 @@ class PredictionResponse(BaseModel):
     risk_level: str
     threshold_used: float
     shap_values: Optional[Dict[str, float]] = None
-
-class ModelMetric(BaseModel):
-    name: str
-    accuracy: float
-    roc_auc: float
-    pr_auc: Optional[float]
-    cost: Optional[float]
-    status: str
-    confusion_matrix: List[List[int]]
-    threshold: Optional[float]
-    cv_scores: List[float]
-
-class MetricsResponse(BaseModel):
-    models: List[ModelMetric]
-    best_model: str
-    best_threshold: float
-    cost_fn: int
-    cost_fp: int

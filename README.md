@@ -1,4 +1,4 @@
-# 📉 Customer Churn Prediction using Cost-Sensitive Machine Learning
+# 📉 ChurnLens: which customers are worth a retention offer?
 
 ![Python](https://img.shields.io/badge/Python-3.10-blue)
 ![ML](https://img.shields.io/badge/Machine%20Learning-End%20to%20End-green)
@@ -8,107 +8,57 @@
 
 ## 📌 Overview
 
-This project is a **complete end-to-end Customer Churn Prediction system** designed to optimize **real-world business decisions**, not just model accuracy.
+ChurnLens predicts which telecom customers are likely to leave, and turns the prediction into a
+decision: **whom to contact with a retention offer, and what that is expected to earn**.
 
-Unlike traditional ML projects, this system focuses on:
-
-* 💰 Minimizing financial loss (in the dataset's own currency units)
-* 🎯 Optimizing decision thresholds
-* 🧠 Selecting models based on business impact
+A dashboard shows the result for any customer value, offer cost and offer success rate. Every figure
+comes from the pipeline's recorded results, or is recomputed from its recorded predictions.
 
 ---
 
-## 🚀 Why This Project Stands Out
+## 💰 The decision
 
-Most ML projects optimize for accuracy.
+An offer costs money for every customer contacted, also when the customer would have stayed. It earns
+something only when the customer was leaving **and** the offer works:
 
-👉 This project optimizes for **business cost**, making it **production-relevant and decision-focused**.
+```
+expected profit = churners contacted × success rate × customer value − customers contacted × offer cost
+```
 
-✔ Uses cost-sensitive learning
-✔ Selects threshold based on financial impact
-✔ Chooses model based on real-world loss
-✔ Includes explainability + deployment pipeline
+So a contact pays for itself when the churn probability is above
+`offer cost / (success rate × customer value)`. That is the threshold. It is computed, not searched for,
+so it cannot be overfitted.
 
----
+| Input | Value | Where it comes from |
+| --- | --- | --- |
+| Customer value | 732 | average monthly charge 64.93 × lifetime 37.59 months × gross margin 30% |
+| Offer cost | 39 | 20% off the average monthly charge for 3 months |
+| Success rate | 30% | **an example assumption, not measured**: the dataset holds no record of past offers |
 
-## 💰 Cost-Sensitive Learning (Core Innovation)
+Amounts are in the dataset's currency, US dollars. The averages are measured on the training customers.
+The margin, the discount, the offer length and the success rate are assumptions, kept in
+`backend/config.yaml`. Visitors can change the three inputs above in the dashboard.
 
-The FN/FP costs combine **averages measured on the dataset** (monthly charge, retained
-lifetime) with **three stated assumptions** (margin, discount, offer length). They replace
-the old hardcoded 10,000 / 500, and are computed with a documented CLV formula
-(`derive_costs()` in `backend/churn_intel/costs.py`):
+### Result
 
-* **FN (missed churner)** = `avg_monthly_charges × retained_lifetime_months × gross_margin`
-  — the margin on the revenue a churner would have produced over a typical
-  retained customer's lifetime. On the Telco data: `64.76 × 37.57 × 0.30 ≈ 730`.
-* **FP (wasted retention offer)** = `retention_discount × avg_monthly_charges × offer_duration_months`
-  — the incentive spent on a non-churner. On the Telco data: `0.20 × 64.76 × 3 ≈ 39`.
+On 5,634 validation customers, contacting everybody with a churn probability of 0.18 or more means
+contacting 51.8% of customers. That reaches 88.6% of the churners and earns **177,168**
+(95% range 164,917 to 190,217), against 108,576 for contacting everybody and 0 for
+contacting nobody. The range covers a different mix of customers only; refitting the model would widen it.
 
-Documented assumptions (challengeable, in one place): gross margin 30%, retention
-offer = 20% off for 3 months. A user can still override both costs live; the
-derived values are only the default.
+On the 1,409 held-out test customers the same rule earns **44,993**, against 27,179 for contacting
+everybody, with a test ROC-AUC of 0.8453. Earlier versions of this project scored the same test
+customers, so this is a check, not a fresh confirmation.
 
-👉 Model is optimized to **minimize total cost**, not maximize accuracy.
+The success rate matters more than the model. If 10% of offers worked, the rule would contact
+17.8% of customers; if every offer worked, 74.0%.
 
-### Cost-ratio sensitivity — the optimum is not a fixed point
+### Probabilities, not just scores
 
-The dashboard's **Cost-Ratio Sensitivity** chart (`GET /cost-sensitivity`) sweeps
-the FN/FP ratio and shows the cost-optimal threshold move accordingly — computed
-from the same out-of-fold predictions via the real cost curve. On the demo run
-the optimal threshold falls from **0.67** (ratio 1:1) to **0.02** (ratio 100:1)
-as missing a churner gets more expensive, with recall rising 0.39 → 0.99. A single
-fixed threshold (or cost) is a red flag: the right operating point depends on the
-ratio.
-
----
-
-## 🎯 Threshold Optimization
-
-Instead of default `0.5`, the project:
-
-* Tests multiple thresholds
-* Selects the **cost-optimal threshold on out-of-fold validation data only** — the test set is never used for tuning
-
-📉 Result (deployed model at its locked threshold, on the held-out test set):
-
-* Cost at default threshold 0.5: 75,439 cost units
-* Cost at the locked threshold 0.07: 32,321 cost units
-* 💸 Savings: **43,118 (57% cost reduction)**
-
-Cost units are the dataset's own currency at the derived FN 730 / FP 39 costs above (not
-rupees). Earlier revisions of this README priced the same test results at the old fixed
-10,000 / 500 costs, which is why their figures were much larger.
-
-> **A note on honesty:** earlier versions of this project tuned the threshold
-> *on the test set* and reported a test cost 6–9% lower than the honest one (at the
-> old fixed 10,000 / 500 costs: 382,500–392,500 against 419,500). That number was
-> leaked — the test set was used for model selection, threshold tuning, *and* the final
-> report. The protocol was rebuilt (validation-only selection, no test score
-> influences it). A worse-looking number, but one that generalizes — finding and fixing
-> this is part of the project story.
-
-### Interactive cost curve (dashboard)
-
-The dashboard's **Cost vs Threshold** chart (Threshold Optimization and Business
-Analysis pages) is an **exact confusion matrix at 99 thresholds** over the selected
-model's **out-of-fold validation predictions**, which ship with the results. The browser
-computes it (`src/lib/costCurve.ts`), so the pages work while the API sleeps, and changing
-the FN/FP costs on the Settings page recomputes it with no retraining. Python stays the
-reference: CI compares the browser with values from `cost_threshold_curve()`
-(`src/lib/costCurve.test.ts`, `tests/test_cost_parity.py`). `GET /threshold-curve` still
-returns the same curve for API users.
-
-> An earlier version of the dashboard faked this chart: it extrapolated the whole
-> curve from a single confusion matrix with a sigmoid/exponential ramp, and the
-> cost inputs never left the browser. That is fixed; regression tests
-> (`tests/test_threshold_curve*.py`, `src/hooks/useThresholdCurve.test.tsx`)
-> assert every plotted point equals a direct confusion-matrix cost and that the
-> curve moves when the costs change.
-
-> **"Cost" in the model-comparison table is validation cost.** The per-model
-> cost shown on the Model Comparison page is the **out-of-fold (validation)**
-> business cost — the exact quantity model selection minimises. It is *not* a
-> test-set number; held-out test results are shown for the selected model only.
+The rule needs real probabilities. The models are trained with class weights, so their raw scores run
+too high: the largest gap between predicted and actual churn over ten equal groups is
+0.260. After a two-parameter logistic calibration, judged on customers left out of the fit, it is
+0.018.
 
 ---
 
@@ -117,22 +67,37 @@ returns the same curve for API users.
 ![SHAP global importance](notebooks/shap_global_xgboost.png)
 ![Calibration curves](notebooks/calibration_curves.png)
 
+Both figures come from the research notebook. The dashboard shows the deployed model's own.
+
 ---
 
-## 🧠 Business-Driven Model Selection
+## 🧠 Model selection
 
-Seven models compete (LR, Decision Tree, Random Forest, XGBoost, LightGBM,
-CatBoost, Stacking) and the winner is picked by **lowest out-of-fold
-validation cost**, not accuracy.
+Seven models are compared by the **log loss** of their calibrated out-of-fold probabilities, over
+5 repeats of 5-fold cross-validation on the training split. Every model within one standard deviation of
+the best mean counts as equally good, and the **simplest** of those is deployed. The rule was written
+down before the training run (DEC-022 in `docs/DECISIONS.md`).
 
-👉 Deployed model: **CatBoost** (validation cost 125,093, threshold 0.07)
+| Model | Log loss (mean ± SD) | ROC-AUC (mean ± SD) | Largest calibration gap | Contacted | Validation profit | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| Logistic Regression | 0.4138 ± 0.0108 | 0.8475 ± 0.0093 | 0.018 | 51.8% | 177,168 | Selected |
+| Stacked Model | 0.4146 ± 0.0107 | 0.8493 ± 0.0091 | 0.027 | 47.2% | 177,865 | Runner-up |
+| CatBoost | 0.4172 ± 0.0107 | 0.8444 ± 0.0093 | 0.036 | 50.3% | 175,174 | Evaluated |
+| XGBoost (Calibrated) | 0.4207 ± 0.0117 | 0.8430 ± 0.0090 | 0.033 | 51.5% | 175,054 | Evaluated |
+| Random Forest | 0.4225 ± 0.0102 | 0.8407 ± 0.0089 | 0.027 | 52.3% | 173,441 | Evaluated |
+| LightGBM | 0.4281 ± 0.0093 | 0.8339 ± 0.0086 | 0.053 | 53.6% | 172,492 | Evaluated |
+| Decision Tree | 0.4841 ± 0.0149 | 0.8166 ± 0.0098 | 0.114 | 62.4% | 165,846 | Evaluated |
 
-The top models are statistically close — the notebook's McNemar/DeLong
-significance tests show CatBoost, XGBoost and the stacking ensemble are within
-noise of each other, and the research notebook's slightly different candidate
-pool (it adds an Optuna-tuned LR and an early-stopped XGBoost variant) selects
-XGBoost at an equivalent honest test cost (395,500 at the old fixed 10,000 / 500 costs). The deployed artifact is
-always whatever wins the reproducible `python backend/train.py` run.
+Deployed model: **Logistic Regression**. The leading models differ by less than the spread between folds, so
+these results do not show that any of them is better.
+
+The PyTorch neural network is trained for reference (test ROC-AUC 0.8375 in one seeded run). It is not a
+candidate, because it has no out-of-fold probabilities.
+
+> **A note on honesty:** the first version of this project tuned its threshold on the test set and drew
+> its cost curve from a formula. Both are gone. The dashboard computes its profit curve in the browser
+> from the shipped predictions (`src/lib/decision.ts`), and CI compares it with the Python functions
+> (`tests/test_decision_parity.py`, `src/lib/decision.test.ts`).
 
 ---
 
@@ -140,7 +105,7 @@ always whatever wins the reproducible `python backend/train.py` run.
 
 ```
 Data Loading → EDA → Cleaning → sklearn Pipeline (Feature Engineering +
-Encoding + Model) → Out-of-Fold Validation (threshold + model selection) →
+Encoding + Model) → Out-of-Fold Validation (calibration + model selection) →
 Single Test-Set Evaluation → Artifact Saving → Inference
 ```
 
@@ -163,14 +128,11 @@ customer differently by construction.
 
 ---
 
-## 📈 Evaluation Metrics
+## 📈 Evaluation metrics
 
-* Accuracy
-* Precision / Recall / F1-score
-* ROC-AUC & PR-AUC
-* Confusion Matrix
-* Cross-validation
-* 💰 **Business Cost (Primary Metric)**
+* Log loss and calibration gap (used to choose the model)
+* Expected profit against contacting everybody or nobody
+* ROC-AUC, PR-AUC, precision, recall and the confusion matrix
 
 ---
 
@@ -192,49 +154,14 @@ customer differently by construction.
 
 ---
 
-## 📊 Final Results
-
-Model comparison — **validation (out-of-fold) cost**, which is what selection
-uses (per-model thresholds are also chosen on validation only):
-
-| Model                | CV ROC-AUC | Validation Cost (cost units) | Status     |
-| -------------------- | ---------- | ---------------------------- | ---------- |
-| CatBoost             | 0.8437     | **125,093**                  | ✅ Selected |
-| XGBoost (Calibrated) | 0.8434     | 126,876                      | Runner-up  |
-| LightGBM             | 0.8330     | 128,274                      | Evaluated  |
-| Stacking Ensemble    | 0.8490     | 128,836                      | Evaluated  |
-| Logistic Regression  | 0.8476     | 130,438                      | Evaluated  |
-| Random Forest        | 0.8395     | 133,056                      | Evaluated  |
-| Decision Tree        | 0.8215     | 148,321                      | Evaluated  |
-
-The cost gaps at the top are small (CatBoost leads XGBoost by 1.4%) and the
-five-fold CV ROC-AUC spread is about ±0.01, so the ranking of the leading models is
-not statistically settled.
-
-Final held-out test evaluation (performed **once**, after model + threshold
-were locked): **test ROC-AUC 0.8408, test cost 32,321** vs 75,439 at the
-default threshold.
-
-The PyTorch ANN is trained in the notebook for reference (test ROC-AUC ~0.84)
-but is **excluded from cost-based selection** — it has no out-of-fold
-probabilities, so including it would not be an apples-to-apples comparison.
-
-👉 Final Model: **CatBoost (cost-optimal on validation)**
-
----
-
 ## 📂 Project Structure
 
 ```
 ├── backend/                  # FastAPI app + training pipeline
 │   ├── main.py               #   API endpoints (/run-pipeline, /predict, ...)
-│   ├── pipeline.py            #   training, OOF validation, selection, SHAP
-│   ├── features.py            #   THE single raw-row -> features code path
-│   ├── predictor.py           #   single-customer inference over the artifact
-│   ├── model_loader.py        #   artifact loading
-│   ├── train.py               #   one-command reproduction (python train.py)
-│   ├── schemas.py             #   pydantic request/response models
-│   └── job_store.py           #   in-memory async job tracking
+│   ├── churn_intel/           #   the package: features, models, calibration, decision, API parts
+│   ├── config.yaml            #   every assumption in one place
+│   └── train.py               #   one-command reproduction (python train.py)
 ├── src/                       # React + TypeScript dashboard (Vite, shadcn/ui)
 ├── data/
 │   └── telco_churn.csv
@@ -256,7 +183,7 @@ probabilities, so including it would not be an apples-to-apples comparison.
 ## 🏗️ Architecture
 
 **FastAPI backend** (`backend/`, package `churn_intel`) does data cleaning,
-feature engineering, model training/selection, cost curves, and inference
+feature engineering, model training/selection, the profit model, and inference
 behind a REST API. **React/Vite/shadcn dashboard** (`src/`) talks to it over
 HTTP. **Jupyter notebook** (`notebooks/`) is exploratory research only — see
 the note in its first cell and `DEPLOYMENT.md`.
@@ -303,13 +230,14 @@ pip install -r requirements.txt
 ```python
 import pickle
 import pandas as pd
+from churn_intel.calibration import apply_logistic   # needs backend/ on sys.path
 
 with open("models/churn_model.pkl", "rb") as f:
     artifact = pickle.load(f)
 
-pipeline = artifact["pipeline"]     # full sklearn Pipeline: raw rows in, probabilities out
-threshold = artifact["threshold"]   # cost-optimal threshold (chosen on validation)
-metadata = artifact["metadata"]     # model name, feature names, training date, git commit
+pipeline = artifact["pipeline"]     # full sklearn Pipeline: raw rows in, uncalibrated scores out
+threshold = artifact["threshold"]   # break-even threshold, for calibrated probabilities
+metadata = artifact["metadata"]     # model name, calibration, feature names, training date, git commit
 
 # Raw customer rows — no manual encoding, the pipeline does everything
 input_df = pd.DataFrame([{
@@ -322,7 +250,8 @@ input_df = pd.DataFrame([{
     "TotalCharges": 2280.0,
 }])
 
-probs = pipeline.predict_proba(input_df)[:, 1]
+scores = pipeline.predict_proba(input_df)[:, 1]
+probs = apply_logistic(scores, metadata["calibration"])
 predictions = (probs >= threshold).astype(int)
 ```
 
@@ -347,8 +276,8 @@ python train.py
 ## 📌 Key Takeaways
 
 ✔ Accuracy alone is misleading
-✔ Threshold tuning is critical — but only on validation data, never the test set
-✔ Business cost should drive ML decisions
+✔ A threshold should follow from what a contact costs and earns
+✔ A simple model wins when nothing shows a complex one to be better
 ✔ An honest, smaller number beats an inflated, leaked one
 
 ---

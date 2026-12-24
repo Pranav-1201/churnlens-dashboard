@@ -7,7 +7,8 @@ export interface HeldOutResult {
   /** [[tn, fp], [fn, tp]] */
   matrix: number[][];
   rows: number;
-  cost: number;
+  profit: number;
+  profitContactingEverybody: number;
   rocAuc: number;
   recall: number;
   precision: number;
@@ -31,7 +32,8 @@ export function heldOutResult(results: PipelineResults | null | undefined): Held
     threshold: ev.threshold,
     matrix: ev.test_confusion_matrix_at_threshold,
     rows,
-    cost: ev.test_cost_at_threshold,
+    profit: ev.test_profit_at_threshold,
+    profitContactingEverybody: ev.test_profit_contact_everybody,
     rocAuc: ev.test_roc_auc,
     recall: tp + fn > 0 ? tp / (tp + fn) : 0,
     precision: tp + fp > 0 ? tp / (tp + fp) : 0,
@@ -39,5 +41,3 @@ export function heldOutResult(results: PipelineResults | null | undefined): Held
     accuracy: (tp + tn) / rows,
   };
 }
-
-export const percent = (share: number) => `${(share * 100).toFixed(1)}%`;

@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 
 from churn_intel import decision
-from churn_intel.costs import business_cost
 from churn_intel.decision import (
     baselines,
     bootstrap_decision,
@@ -37,7 +36,8 @@ def test_profit_by_hand():
 def test_matches_the_old_cost_model_when_every_offer_works(customers):
     y, p = (a[:2000] for a in customers)
     for row in profit_curve(y, p, V, C, 1.0)[::7]:
-        old = business_cost(y, (p >= row["threshold"]).astype(int), V, C)
+        contacted = p >= row["threshold"]
+        old = ((y == 1) & ~contacted).sum() * V + ((y == 0) & contacted).sum() * C
         assert row["profit"] == pytest.approx(y.sum() * V - old - row["tp"] * C)
 
 

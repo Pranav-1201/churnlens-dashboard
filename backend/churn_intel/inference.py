@@ -13,7 +13,7 @@ from sklearn.pipeline import Pipeline as SkPipeline
 
 from .artifacts import load_artifact
 from .calibration import apply_logistic
-from .features import risk_level
+from .features import risk_level, source_features_of
 
 logger = logging.getLogger(__name__)
 
@@ -44,12 +44,11 @@ def prepare_input(raw_input: dict) -> pd.DataFrame:
 def get_shap_values(pipeline, metadata: dict, df_raw: pd.DataFrame):
     """Real SHAP values for one customer, or None if unsupported — never fake."""
     try:
-        from .modeling import shap_values_of  # explainer dispatch lives with training code
+        from .modeling import by_source_feature, shap_values_of  # explainer dispatch lives with training code
 
         prep = SkPipeline(pipeline.steps[:-1])
         model = pipeline.named_steps["model"]
         transformed = prep.transform(df_raw)
-        names = metadata.get("feature_names", [])
 
         if isinstance(transformed, pd.DataFrame):  # CatBoost pipeline
             from catboost import CatBoostClassifier, Pool
@@ -68,7 +67,8 @@ def get_shap_values(pipeline, metadata: dict, df_raw: pd.DataFrame):
 
         vals = shap_values_of(model, np.asarray(transformed, dtype=float),
                               np.asarray(background, dtype=float))
-        return {names[j]: float(vals[0, j]) for j in range(len(names))}
+        vals, names = by_source_feature(vals, source_features_of(pipeline))
+        return {name: float(v) for name, v in zip(names, vals[0])}
     except Exception as e:
         logger.warning("SHAP unavailable: %s", e)
         return None

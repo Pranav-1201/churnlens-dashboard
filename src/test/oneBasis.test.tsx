@@ -21,6 +21,7 @@ import FinalSummary from "@/pages/FinalSummary";
 import ModelComparison from "@/pages/ModelComparison";
 import ModelPage from "@/pages/ModelPage";
 import TunedModel from "@/pages/TunedModel";
+import { money } from "@/lib/format";
 import { exportReportAsPDF } from "@/services/exportUtils";
 import type { PipelineResults } from "@/services/api";
 import { usePipelineStore } from "@/stores/pipelineStore";
@@ -44,14 +45,12 @@ const BANNED = /11\.11%|0\.1111|0\.111\b|0\.2222|0\.222\b|0\.3333|98765|98,765/;
 function markedResults(): PipelineResults {
   const raw = JSON.parse(readFileSync(join(__dirname, "../../models/results_snapshot.json"), "utf8"));
   for (const m of raw.models) {
-    // Accuracy and the matrix are measured at 0.5, a threshold nothing is deployed with, so
-    // they are banned for the selected model too.
+    // The results no longer carry these fields for any model. A page that starts to read
+    // them again would show a marker.
     m.accuracy = 0.1111;
     m.confusion_matrix = [[98765, 98765], [98765, 98765]];
-    if (m.status !== "Selected") {
-      m.roc_auc = 0.2222;
-      m.pr_auc = 0.3333;
-    }
+    m.roc_auc = 0.2222;
+    m.pr_auc = 0.3333;
   }
   return raw as PipelineResults;
 }
@@ -98,7 +97,7 @@ afterEach(() => {
 
 describe("models are compared on validation figures only", () => {
   it("the fixture really has a selected model and others", () => {
-    expect(selected.name).toBe("CatBoost");
+    expect(selected.name).toBe("Logistic Regression");
     expect(results.models.length).toBeGreaterThan(2);
   });
 
@@ -108,7 +107,7 @@ describe("models are compared on validation figures only", () => {
     ["final summary", () => show(<FinalSummary />)],
     ["selected vs runner-up", () => show(<TunedModel />)],
     ["a model that was not selected", () => showModel("xgboost")],
-    ["the selected model", () => showModel("catboost")],
+    ["the selected model", () => showModel("logistic")],
     ["PDF report", report],
   ];
 
@@ -116,11 +115,12 @@ describe("models are compared on validation figures only", () => {
     expect(text()).not.toMatch(BANNED);
   });
 
-  it.each(comparisons.slice(0, 4))("%s shows each model's validation AUC and cost", (_name, text) => {
+  it.each(comparisons.slice(0, 4))("%s shows each model's validation log loss, AUC and profit", (_name, text) => {
     const shown = text();
     for (const m of [selected, other]) {
       expect(shown).toContain(m.cv_mean.toFixed(4));
-      expect(shown).toContain(m.cost!.toLocaleString());
+      expect(shown).toContain(m.log_loss_mean.toFixed(4));
+      expect(shown).toContain(money(m.profit));
     }
   });
 
@@ -130,17 +130,18 @@ describe("models are compared on validation figures only", () => {
     const rows = exportToCSV.mock.calls[0][0] as Record<string, unknown>[];
     expect(rows).toHaveLength(results.models.length);
     expect(JSON.stringify(rows)).not.toMatch(BANNED);
-    expect(rows[0]).toHaveProperty("Validation cost", results.models[0].cost);
+    expect(rows[0]).toHaveProperty("Validation profit", results.models[0].profit);
   });
 });
 
 describe("held-out test figures", () => {
-  // Hand-checked from final_evaluation [[356, 679], [8, 366]]: recall 366/374, precision
-  // 366/1045, flagged 1045/1409, accuracy 722/1409.
-  const FIGURES = ["97.9%", "35.0%", "74.2%", "51.2%", "0.8408", "$32,321"];
+  // Hand-checked from final_evaluation [[642, 393], [40, 334]]: recall 334/374, precision
+  // 334/727, contacted 727/1409, accuracy 976/1409. Profit at the training split's 732 and 39:
+  // 334 * 0.3 * 732 - 727 * 39 = 44,993, and 374 * 0.3 * 732 - 1409 * 39 = 27,179 for everybody.
+  const FIGURES = ["89.3%", "45.9%", "51.6%", "69.3%", "0.8453", "$44,993", "$27,179"];
 
   it.each([
-    ["the selected model's page", () => showModel("catboost")],
+    ["the selected model's page", () => showModel("logistic")],
     ["the final summary", () => show(<FinalSummary />)],
     ["the PDF report", report],
   ])("%s shows them at the deployed threshold", (_name, text) => {
@@ -151,7 +152,7 @@ describe("held-out test figures", () => {
   it("a model that was not selected says why it has none", () => {
     const shown = showModel("xgboost");
     expect(shown).toContain("Held-out test results are shown for the selected model only");
-    expect(shown).not.toContain("$32,321");
+    expect(shown).not.toContain("$44,993");
   });
 
   it("are left out, not invented, when the results do not carry them", () => {

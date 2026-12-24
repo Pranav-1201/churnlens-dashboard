@@ -1,7 +1,8 @@
 import { toast } from 'sonner';
 import type { PipelineResults } from './api';
-import { CURRENCY } from '@/lib/runtime';
-import { heldOutResult, percent } from '@/lib/heldOut';
+import { byLogLoss } from '@/lib/ranking';
+import { money, percent, SAVE_RATE_NOTE } from '@/lib/format';
+import { heldOutResult } from '@/lib/heldOut';
 
 // ============================================
 // CSV Export
@@ -113,16 +114,16 @@ function generateReportHTML(results?: PipelineResults | null): string {
   const churnRate = eda ? `${(eda.churn_rate * 100).toFixed(1)}%` : '—';
   const bestAuc = best?.cv_mean?.toFixed(3) ?? '—';
   const test = heldOutResult(results);
-  const bestCost = best?.cost ? `${CURRENCY}${best.cost.toLocaleString()}` : '—';
+  const bestProfit = best ? money(best.profit) : '—';
   const bestThreshold = results?.best_threshold ?? '—';
 
-  const modelRows = [...models]
-    .sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity))
+  const modelRows = byLogLoss(models)
     .map(m => `<tr${m.status === 'Selected' ? ' style="background:#f0fdf4"' : ''}>
       <td>${m.status === 'Selected' ? '<strong>' + m.name + '</strong>' : m.name}</td>
+      <td>${m.log_loss_mean.toFixed(4)} ± ${m.log_loss_std.toFixed(4)}</td>
       <td>${m.cv_mean.toFixed(4)} ± ${m.cv_std.toFixed(4)}</td>
-      <td>${m.threshold ?? '—'}</td>
-      <td>${m.cost ? `${CURRENCY}${m.cost.toLocaleString()}` : '—'}</td>
+      <td>${percent(m.contacted_share)}</td>
+      <td>${money(m.profit)}</td>
       <td>${m.status === 'Selected' ? '✅ Selected' : m.status}</td>
     </tr>`).join('');
 
@@ -150,39 +151,40 @@ function generateReportHTML(results?: PipelineResults | null): string {
     <div class="metric"><div class="value">${totalCustomers}</div><div class="label">Total Customers</div></div>
     <div class="metric"><div class="value">${churnRate}</div><div class="label">Churn Rate</div></div>
     <div class="metric"><div class="value">${bestAuc}</div><div class="label">Selected Model CV ROC-AUC</div></div>
-    <div class="metric"><div class="value">${bestCost}</div><div class="label">Lowest Validation Cost</div></div>
+    <div class="metric"><div class="value">${bestProfit}</div><div class="label">Expected Validation Profit</div></div>
   </div>
 
   <h2>Model Comparison (validation, out-of-fold)</h2>
   <table>
-    <tr><th>Model</th><th>CV ROC-AUC (mean ± std)</th><th>Threshold</th><th>Validation cost</th><th>Status</th></tr>
-    ${modelRows || '<tr><td colspan="5">No pipeline results available</td></tr>'}
+    <tr><th>Model</th><th>Log loss (mean ± SD)</th><th>CV ROC-AUC (mean ± SD)</th><th>Contacted</th><th>Validation profit</th><th>Status</th></tr>
+    ${modelRows || '<tr><td colspan="6">No pipeline results available</td></tr>'}
   </table>
 
   <h2>Held-out Test Results (selected model only)</h2>
   ${test ? `<table>
     <tr><td>Model and threshold</td><td><strong>${test.model} at ${test.threshold}</strong></td></tr>
     <tr><td>Test customers</td><td>${test.rows.toLocaleString()}</td></tr>
-    <tr><td>Churners caught (recall)</td><td>${percent(test.recall)}</td></tr>
-    <tr><td>Flags that were right (precision)</td><td>${percent(test.precision)}</td></tr>
-    <tr><td>Customers flagged</td><td>${percent(test.flagged)}</td></tr>
+    <tr><td>Churners reached (recall)</td><td>${percent(test.recall)}</td></tr>
+    <tr><td>Contacts who were leaving (precision)</td><td>${percent(test.precision)}</td></tr>
+    <tr><td>Customers contacted</td><td>${percent(test.flagged)}</td></tr>
     <tr><td>Accuracy</td><td>${percent(test.accuracy)}</td></tr>
     <tr><td>ROC-AUC</td><td>${test.rocAuc.toFixed(4)}</td></tr>
-    <tr><td>Cost</td><td>${CURRENCY}${test.cost.toLocaleString()}</td></tr>
+    <tr><td>Expected profit</td><td>${money(test.profit)} (${money(test.profitContactingEverybody)} if everybody is contacted)</td></tr>
   </table>` : '<p>These results do not include a held-out test evaluation.</p>'}
 
   <h2>Top Churn Drivers (SHAP)</h2>
   ${shapList ? `<ol>${shapList}</ol>` : '<p>Run pipeline to see SHAP analysis</p>'}
 
   <h2>Business Impact</h2>
-  <p>At the optimal threshold of <strong>${bestThreshold}</strong>, the selected model has its lowest validation cost.</p>
+  ${results && best ? `<p>Contact customers with a churn probability of ${percent(best.threshold, 0)} or more: below that, an offer costs more than it is expected to earn.</p>
   <table>
-    <tr><td>Best Model</td><td><strong>${best?.name ?? '—'}</strong></td></tr>
-    <tr><td>Optimal Threshold</td><td><strong>${bestThreshold}</strong></td></tr>
-    <tr><td>FN Cost</td><td><strong>${CURRENCY}${results?.cost_fn?.toLocaleString() ?? '—'}</strong></td></tr>
-    <tr><td>FP Cost</td><td><strong>${CURRENCY}${results?.cost_fp?.toLocaleString() ?? '—'}</strong></td></tr>
-    <tr style="background:#f0fdf4"><td>Lowest Validation Cost</td><td><strong>${bestCost}</strong></td></tr>
-  </table>
+    <tr><td>Model</td><td><strong>${best.name}</strong></td></tr>
+    <tr><td>Threshold</td><td><strong>${bestThreshold}</strong></td></tr>
+    <tr><td>Value of a kept customer</td><td><strong>${money(results.cost_fn)}</strong></td></tr>
+    <tr><td>Cost of one offer</td><td><strong>${money(results.cost_fp)}</strong></td></tr>
+    <tr><td>Offers that work</td><td><strong>${percent(results.save_rate, 0)}</strong><br>${SAVE_RATE_NOTE}</td></tr>
+    <tr style="background:#f0fdf4"><td>Expected validation profit</td><td><strong>${bestProfit}</strong></td></tr>
+  </table>` : ''}
 
   <p style="color:#999; font-size: 11px; margin-top: 40px; border-top: 1px solid #eee; padding-top: 16px;">
     ChurnLens — AI-Powered Customer Churn Prediction Platform

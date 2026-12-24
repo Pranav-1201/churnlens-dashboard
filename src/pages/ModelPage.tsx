@@ -5,7 +5,8 @@ import {
   StatusBadge
 } from '@/components/DashboardCards';
 import { HeldOutCard } from '@/components/HeldOutCard';
-import { usePipelineStore } from '@/stores/pipelineStore';
+import { ModelCurves } from '@/components/ModelCurves';
+import { money, percent } from '@/lib/format';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid,
@@ -42,13 +43,8 @@ function findModelBySlug<T extends { name: string }>(models: T[], slug: string):
   );
 }
 
-// ROC and PR curves are NOT drawn. The backend reports each model's ROC-AUC and PR-AUC but
-// not the per-threshold points, and a curve generated from the AUC alone would be a made-up
-// chart shown as a result. Add the points to the pipeline results before drawing them.
-
 export default function ModelPage() {
   const { modelId } = useParams();
-  const { currency } = usePipelineStore();
   const { results, noData, isRunning } = usePipelineResults();
 
   if (noData) return (
@@ -91,24 +87,29 @@ export default function ModelPage() {
         title="Validation results"
         subtitle="Out-of-fold predictions on the training rows, the basis for choosing the model and its threshold"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <MetricCard
+            title="Log loss"
+            value={model.log_loss_mean.toFixed(4)}
+            subtitle={`± ${model.log_loss_std.toFixed(4)}, lower is better`}
+          />
           <MetricCard
             title="CV ROC-AUC"
             value={model.cv_mean.toFixed(4)}
             subtitle={`± ${model.cv_std.toFixed(4)} across folds`}
           />
-          <MetricCard title="Threshold" value={model.threshold ?? 'N/A'} subtitle="Lowest validation cost" />
-          <MetricCard
-            title="Validation cost"
-            value={model.cost != null ? `${currency}${model.cost.toLocaleString()}` : 'N/A'}
-            subtitle="At that threshold"
-          />
+          <MetricCard title="Calibration gap" value={percent(model.max_calibration_gap)} subtitle="Largest of ten groups" />
+          <MetricCard title="Customers contacted" value={percent(model.contacted_share)} subtitle={`At threshold ${model.threshold}`} />
+          <MetricCard title="Validation profit" value={money(model.profit)} subtitle={`If ${percent(results.save_rate, 0)} of offers work`} />
         </div>
       </ChartCard>
 
       {/* Held-out test figures: the selected model only (roadmap Q15) */}
       {model.status === 'Selected' ? (
-        <HeldOutCard results={results} />
+        <>
+          <HeldOutCard results={results} />
+          <ModelCurves results={results} />
+        </>
       ) : (
         <div className="glass-card p-5 border-l-2 border-l-warning">
           <p className="text-sm text-muted-foreground">
@@ -118,24 +119,16 @@ export default function ModelPage() {
         </div>
       )}
 
-      {/* ROC + PR curves: intentionally not drawn until the backend returns real points */}
-      <ChartCard title="ROC and PR curves" subtitle="Not available">
-        <p className="text-sm text-muted-foreground">
-          The backend reports areas under the curves but not the per-threshold points, so no curve
-          is drawn. A curve generated from the area alone would be invented.
-        </p>
-      </ChartCard>
-
       {/* Cross Validation */}
       {model.cv_scores && model.cv_scores.length > 0 && (
         <ChartCard
-          title="Cross Validation"
+          title="ROC-AUC in each validation fold"
           subtitle={`Mean: ${model.cv_mean?.toFixed(4) ?? '—'} ± ${model.cv_std?.toFixed(4) ?? '—'}`}
         >
           <ResponsiveContainer width="100%" height={200}>
             <BarChart
               data={model.cv_scores.map((v: number, i: number) => ({
-                fold: `Fold ${i + 1}`,
+                fold: `${i + 1}`,
                 score: v,
               }))}
             >

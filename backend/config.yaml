@@ -2,8 +2,8 @@
 #
 # Every value here was previously a literal in churn_intel/config.py, or inline
 # in pipeline.py / seed_demo_run.py / export_ann_history.py / main.py. Changing
-# a value changes model training or the published cost curves — see the README's
-# "Cost-Sensitive Learning" section for what the cost assumptions mean.
+# a value changes model training or the published profit figures — see the README's
+# "The decision" section for what the assumptions mean.
 #
 # Loaded at import by churn_intel.config. Override this file's location with the
 # CHURN_CONFIG environment variable. A missing file, a missing key, or a
@@ -29,15 +29,13 @@ costs:
   save_rate: 0.30
 
 thresholds:
-  # Grid for the published cost-vs-threshold curve: 0.01..0.99, i.e. 99 points.
+  # Grid for the published profit curve: 0.01..0.99, i.e. 99 points.
   # NOTE: the grid is rounded to 2 decimals, which assumes a 0.01-resolution
   # step. A finer step needs that rounding revisited in churn_intel/config.py.
   grid:
     start: 0.01
     stop: 1.00
     step: 0.01
-  # FN:FP ratios swept by the cost-sensitivity curve.
-  default_cost_ratios: [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 75, 100]
 
 training:
   random_state: 42

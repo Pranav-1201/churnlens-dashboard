@@ -3,7 +3,7 @@ main.py — the ChurnLens HTTP API.
 
 Serving:  /predict (single-customer score + SHAP), /health (readiness), /livez (liveness),
           read-only chart endpoints backed by the last pipeline result (/metrics, /eda,
-          /shap*, /threshold-curve, /cost-sensitivity).
+          /shap*, /eda).
 Training: /run-pipeline, /pipeline-status/{id}, /results/{id}, /upload — disabled when
           the deployment is read-only (see churn_intel/settings.py and DEPLOYMENT.md).
 """
@@ -18,11 +18,10 @@ import traceback
 import sys
 from datetime import datetime, timezone
 
-import numpy as np
 import pandas as pd
 import sklearn
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -30,7 +29,6 @@ from churn_intel import jobs as job_store
 from churn_intel import settings
 from churn_intel.auth import require_api_key, require_writable
 from churn_intel.config import DEMO_CSV_PATH
-from churn_intel.costs import cost_sensitivity_curve, cost_threshold_curve
 from churn_intel.guard import GuardMiddleware
 from churn_intel.inference import predict as run_predict
 from churn_intel.pipeline import run_pipeline
@@ -96,10 +94,6 @@ async def log_requests(request: Request, call_next):
 # Paths: DEMO_CSV_PATH comes from config.yaml, resolved relative to the config
 # file rather than hardcoded to one machine's drive layout.
 
-# Upper bound for user-supplied cost parameters. Realistic per-customer costs are tens to
-# thousands; without a bound, 1e308 overflows inside the cost curve and returned a 500.
-MAX_COST = 1e9
-
 # Cache last pipeline results
 _last_results: dict = {}
 _results_lock = threading.Lock()
@@ -134,7 +128,11 @@ def _load_last_results() -> None:
         try:
             if os.path.exists(path):
                 with open(path, "r", encoding="utf-8") as f:
-                    _last_results = json.load(f)
+                    results = json.load(f)
+                if "decision" not in results:
+                    logger.warning("warm-start: ignoring %s, written by an older version", path)
+                    continue
+                _last_results = results
                 logger.info("warm-start: loaded %s from %s (model=%s)",
                             label, path, _last_results.get("best_model"))
                 return
@@ -320,77 +318,9 @@ def metrics():
             "best_threshold": _last_results.get("best_threshold"),
             "cost_fn": _last_results.get("cost_fn"),
             "cost_fp": _last_results.get("cost_fp"),
+            "save_rate": _last_results.get("save_rate"),
             "cost_derivation": _last_results.get("cost_derivation"),
         }
-
-
-# ──────────────────────────────────────────────
-# THRESHOLD CURVE — real cost-vs-threshold from OOF predictions
-# Recomputed live with the caller's FN/FP costs (no retraining).
-# This is the honest replacement for the old fabricated frontend curve.
-# ──────────────────────────────────────────────
-@app.get("/threshold-curve")
-def threshold_curve(
-    cost_fn: float = Query(None, gt=0, le=MAX_COST, description="Cost of a missed churner (false negative)"),
-    cost_fp: float = Query(None, gt=0, le=MAX_COST, description="Cost of a wasted offer (false positive)"),
-):
-    with _results_lock:
-        oof = _last_results.get("validation_oof")
-        default_fn = _last_results.get("cost_fn", 10000)
-        default_fp = _last_results.get("cost_fp", 500)
-        best_model = _last_results.get("best_model")
-        locked_threshold = _last_results.get("best_threshold")
-
-    if not oof:
-        raise HTTPException(404, "Run the pipeline first")
-
-    fn = float(cost_fn) if cost_fn is not None else float(default_fn)
-    fp = float(cost_fp) if cost_fp is not None else float(default_fp)
-
-    y_true = np.asarray(oof["y_true"], dtype=int)
-    probs = np.asarray(oof["probs"], dtype=float)
-    curve = cost_threshold_curve(y_true, probs, fn, fp)
-    optimal = min(curve, key=lambda r: r["cost"])
-
-    return {
-        "source": "validation_oof",
-        "model": oof.get("model", best_model),
-        "cost_fn": fn,
-        "cost_fp": fp,
-        "curve": curve,
-        "optimal": optimal,
-        "locked_threshold": locked_threshold,
-        "note": oof.get("note"),
-    }
-
-
-# ──────────────────────────────────────────────
-# COST SENSITIVITY — how the optimal threshold shifts with the FN/FP ratio
-# ──────────────────────────────────────────────
-@app.get("/cost-sensitivity")
-def cost_sensitivity(
-    cost_fp: float = Query(None, gt=0, le=MAX_COST, description="Fixed FP cost; FN = ratio * FP"),
-):
-    with _results_lock:
-        oof = _last_results.get("validation_oof")
-        default_fp = _last_results.get("cost_fp", 500)
-        best_model = _last_results.get("best_model")
-        derivation = _last_results.get("cost_derivation")
-
-    if not oof:
-        raise HTTPException(404, "Run the pipeline first")
-
-    fp = float(cost_fp) if cost_fp is not None else float(default_fp)
-    y_true = np.asarray(oof["y_true"], dtype=int)
-    probs = np.asarray(oof["probs"], dtype=float)
-
-    return {
-        "source": "validation_oof",
-        "model": oof.get("model", best_model),
-        "cost_fp": fp,
-        "points": cost_sensitivity_curve(y_true, probs, fp),
-        "cost_derivation": derivation,
-    }
 
 
 # ──────────────────────────────────────────────

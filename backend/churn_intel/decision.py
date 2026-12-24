@@ -6,8 +6,8 @@ which happens with probability `save_rate`:
 
     profit = TP * save_rate * value - (TP + FP) * offer_cost
 
-"Contact nobody" is therefore 0. costs.business_cost is the older model: it
-assumes every offer works and charges only for offers sent to loyal customers.
+"Contact nobody" is therefore 0. An earlier version charged only for offers sent to
+loyal customers and assumed every offer works (DEC-003, replaced by DEC-013).
 
 `save_rate` never has a default. The dataset holds no evidence about it, so a
 caller has to state the assumption.

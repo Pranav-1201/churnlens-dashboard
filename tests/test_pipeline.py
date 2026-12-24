@@ -13,7 +13,7 @@ from sklearn.tree import DecisionTreeClassifier
 from churn_intel import artifacts, pipeline
 from churn_intel.artifacts import save_results
 from churn_intel.config import RANDOM_STATE, TEST_SIZE
-from churn_intel.costs import cost_threshold_curve, derive_costs
+from churn_intel.costs import derive_costs
 from churn_intel.data import clean_data
 from churn_intel.decision import profit_curve
 from churn_intel.features import build_model_pipeline
@@ -117,7 +117,6 @@ def test_every_published_curve_follows_from_the_published_predictions(run):
     results, _ = run
     y, p = results["validation_oof"]["y_true"], results["validation_oof"]["probs"]
     value, offer, rate = results["cost_fn"], results["cost_fp"], results["save_rate"]
-    assert results["threshold_curve"]["curve"] == cost_threshold_curve(y, p, value, offer)
     decision = results["decision"]
     locked = profit_curve(y, p, value, offer, rate, [results["best_threshold"]])[0]
     assert decision["at_locked"] == locked
@@ -176,3 +175,17 @@ def test_the_simplest_model_within_the_noise_is_selected():
 
 def test_the_simplicity_order_covers_every_model():
     assert {name for name, _, _ in build_model_zoo(2.8, [])} <= set(SIMPLICITY_ORDER)
+
+
+@pytest.mark.slow
+def test_every_real_model_trains_and_the_report_follows_from_its_predictions():
+    df = pd.read_csv(DATA)
+    sample, _ = train_test_split(df, train_size=1400, stratify=df["Churn"], random_state=42)
+    results = pipeline.run_pipeline(sample)
+    assert {m["name"] for m in results["models"]} == set(SIMPLICITY_ORDER)
+    assert results["shap_global"] and results["customer_shap"]
+
+    oof, decision = results["validation_oof"], results["decision"]
+    again = profit_curve(oof["y_true"], oof["probs"], decision["value"], decision["offer_cost"],
+                         decision["save_rate"], grid=[decision["locked_threshold"]])[0]
+    assert again["contacted"] == pytest.approx(decision["at_locked"]["contacted"], abs=1)
