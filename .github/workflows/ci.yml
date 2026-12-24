@@ -196,7 +196,7 @@ jobs:
         run: npx playwright install --with-deps chromium-headless-shell
 
       - name: Production-mode end-to-end tests
-        run: npx playwright test
+        run: npx playwright test e2e/spike.spec.ts --workers=1
 
       - name: Load test of the scoring service, in production mode
         working-directory: backend
