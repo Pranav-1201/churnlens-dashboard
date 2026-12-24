@@ -60,7 +60,7 @@ function Result({ shown, results, stale }: { shown: Shown; results: PipelineResu
     .slice(0, 8);
 
   return (
-    <div className={stale ? "opacity-60" : undefined}>
+    <div className={stale ? "border-l-4 border-dashed pl-4" : undefined}>
       <p className="font-serif text-3xl font-semibold leading-tight">
         {contact ? "Contact this customer." : "Leave this customer alone."}
       </p>

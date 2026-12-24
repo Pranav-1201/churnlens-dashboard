@@ -146,7 +146,7 @@ function HeldOut({ results }: { results: PipelineResults }) {
     >
       <DataTable
         caption="Held-out customers, by decision and outcome"
-        columns={["", "Contacted", "Not contacted"]}
+        columns={["Outcome", "Contacted", "Not contacted"]}
         rows={[
           ["Left", count(tp), count(fn)],
           ["Stayed", count(fp), count(tn)],
