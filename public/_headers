@@ -1,0 +1,10 @@
+# Read by Cloudflare Pages; the Caddy image sets the same headers in Caddyfile.
+# The Content-Security-Policy is in the HTML (scripts/prerender.mjs).
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# The file names contain a hash of the content, so a file never changes.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -53,6 +53,16 @@ def read_only() -> bool:
     raise ValueError(f"CHURNLENS_READ_ONLY must be one of {sorted(_TRUE | _FALSE)}, got {raw!r}")
 
 
+def git_commit() -> str:
+    """The commit this API was built from. GIT_SHA is a build argument of backend/Dockerfile,
+    which leaves "unknown" when it is not passed. Render cannot pass a changing build argument,
+    but sets RENDER_GIT_COMMIT when the service runs."""
+    built = os.environ.get("GIT_SHA", "").strip()
+    if built and built != "unknown":
+        return built
+    return os.environ.get("RENDER_GIT_COMMIT", "").strip()[:7] or "unknown"
+
+
 def docs_enabled() -> bool:
     """Interactive API docs (/docs, /redoc, /openapi.json) are hidden in production."""
     return not is_production()

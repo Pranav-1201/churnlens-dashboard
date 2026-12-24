@@ -119,3 +119,10 @@ Shared links: `public/start.js` runs before the first paint. It sets the theme. 
 Other addresses: `404.html` is an empty page in which the app redirects an old address or says "Page not found". The Caddy image answers with status 404; another host must be set to do the same.
 Public address: the build argument `SITE_URL` adds canonical links, a preview picture (`public/preview.png`) and a sitemap. Without it they are left out.
 Not done: contact details on the About page (waiting for the LinkedIn and résumé addresses) and visitor statistics (they need an account at a provider, and the privacy page would have to change with them).
+
+**DEC-026 — The Content-Security-Policy is part of the HTML, not a header of the host** (2026-12-24, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+Why: a header set at the host is not seen by the browser tests, and each host needs its own copy. `scripts/prerender.mjs` writes the policy into every page as a `meta` tag, so the existing tests, which fail on any console error, check it on all pages.
+What it allows: the site's own scripts, styles, pictures and fonts, and connections to the site and the scoring service. Inline scripts are refused. Inline `style` attributes are allowed, because the bars in the HTML have their widths there.
+Limit: a `meta` policy cannot forbid framing, so `X-Frame-Options: DENY` stays a header (`Caddyfile`, and `public/_headers` for Cloudflare Pages).
+Consequence: the scoring service's address is fixed when the site is built, as it already was for the script.
+Rollback: revert the pull request's merge.

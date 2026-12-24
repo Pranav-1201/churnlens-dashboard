@@ -6,10 +6,10 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 
 | # | Item | Who | Evidence |
 |---|---|---|---|
-| 1 | All five required checks are green on `main` | CI | |
+| 1 | All five required checks are green on `main` | CI | Green on the head of each merged pull request (#26, #30, #31, #33, #34), 2026-12-24 |
 | 2 | Accounts at the static host and the container host exist | You | |
 | 3 | The accessibility check of Phase 5 reports no serious violation | Open: needs `@axe-core/playwright` | |
-| 4 | The About page has its contact details | You: LinkedIn and résumé addresses | |
+| 4 | The About page has its contact details | Email and LinkedIn are there (2026-12-24). Open: a résumé without a phone number | |
 | 5 | The GitHub repository description names the current model | You | |
 
 ## Settings
@@ -20,7 +20,7 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 | 7 | API | `CHURNLENS_TRUSTED_PROXIES`: measure it. With 0 behind a proxy, all visitors share one request limit; with a number that is too high, a visitor can forge an address |
 | 8 | Website build | `VITE_API_BASE_URL=https://<api>`, `VITE_READ_ONLY=true`, `SITE_URL=https://<site>` |
 | 9 | Website host | `/decide` answers with `decide.html`; an unknown address answers with `404.html` and status 404 |
-| 10 | Website host | A Content-Security-Policy that allows the site's own files and connections to the API |
+| 10 | Website build | The Content-Security-Policy is written into every page and allows connections to `VITE_API_BASE_URL` only, so a new API address needs a new build (DEC-026) |
 
 ## After deploying, on the public address
 

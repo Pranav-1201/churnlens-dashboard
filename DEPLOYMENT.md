@@ -158,6 +158,7 @@ Every environment variable the code reads (checked in source 2026-09-29):
 |---|---|---|
 | `CHURNLENS_API_KEY` | `backend/churn_intel/auth.py`, `backend/main.py` | Shared secret for `/run-pipeline` and `/upload` (header `X-API-Key`). Unset = open. |
 | `GIT_SHA` | `backend/main.py` | Commit baked into the image; reported by `/health` as `app_git_commit`. |
+| `RENDER_GIT_COMMIT` | `backend/churn_intel/settings.py` | Set by Render. Reported by `/health` when `GIT_SHA` was not passed to the build. |
 | `CHURN_CONFIG` | `backend/churn_intel/config.py` | Optional path to an alternative `backend/config.yaml`. |
 | `CHURNLENS_ENV` | `backend/churn_intel/settings.py` | `production` turns on safe defaults: read-only mode, `/docs` and `/openapi.json` hidden, and the API key is mandatory if writes are re-enabled. |
 | `CHURNLENS_READ_ONLY` | `backend/churn_intel/settings.py` | `1`/`0`. When on, `/run-pipeline` and `/upload` answer 403. Unset: on exactly when `CHURNLENS_ENV=production`. |

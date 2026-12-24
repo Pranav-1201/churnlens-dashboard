@@ -47,6 +47,20 @@ for (const path of PAGES) {
   });
 }
 
+test("a page can send data to the scoring service and nowhere else", async ({ page }) => {
+  await page.route("https://example.com/**", (r) => r.fulfill({ body: "ok", headers: { "Access-Control-Allow-Origin": "*" } }));
+  await open(page, "/about");
+  const reach = (url: string) => page.evaluate((u) => fetch(u).then(() => "reached", () => "refused"), url);
+  expect(await reach("http://localhost:8000/livez")).toBe("reached");
+  expect(await reach("https://example.com/")).toBe("refused");
+});
+
+test("the About page says how to reach the author", async ({ page }) => {
+  await open(page, "/about");
+  await expect(page.getByRole("main").locator('a[href^="mailto:"]')).toBeVisible();
+  await expect(page.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", /^https:\/\/www\.linkedin\.com\/in\//);
+});
+
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
