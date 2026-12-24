@@ -35,7 +35,7 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 | 17 | A shared link shows its own answer, and its preview shows the picture | |
 | 18 | The privacy page still describes what is stored, including at the hosts | |
 | 19 | An uptime monitor asks `/health` and reaches you when it fails. Test it once | |
-| 20 | A rollback was drilled and timed (`docs/ROLLBACK.md`, section 4) | |
+| 20 | A rollback was drilled and timed (`docs/ROLLBACK.md`, section 4) | 2026-12-24, API: 51 seconds, no failed health check |
 | 21 | One week later: turn on HSTS | |
 
 ## The live API
