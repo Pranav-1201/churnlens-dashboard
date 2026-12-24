@@ -11,7 +11,7 @@
 ChurnLens predicts which telecom customers are likely to leave, and turns the prediction into a
 decision: **whom to contact with a retention offer, and what that is expected to earn**.
 
-A dashboard shows the result for any customer value, offer cost and offer success rate. Every figure
+A website shows the result for any customer value, offer cost and offer success rate. Every figure
 comes from the pipeline's recorded results, or is recomputed from its recorded predictions.
 
 ---
@@ -37,7 +37,7 @@ so it cannot be overfitted.
 
 Amounts are in the dataset's currency, US dollars. The averages are measured on the training customers.
 The margin, the discount, the offer length and the success rate are assumptions, kept in
-`backend/config.yaml`. Visitors can change the three inputs above in the dashboard.
+`backend/config.yaml`. Visitors can change the three inputs above on the website.
 
 ### Result
 
@@ -67,7 +67,7 @@ too high: the largest gap between predicted and actual churn over ten equal grou
 ![SHAP global importance](notebooks/shap_global_xgboost.png)
 ![Calibration curves](notebooks/calibration_curves.png)
 
-Both figures come from the research notebook. The dashboard shows the deployed model's own.
+Both figures come from the research notebook. The website shows the deployed model's own.
 
 ---
 
@@ -95,7 +95,7 @@ The PyTorch neural network is trained for reference (test ROC-AUC 0.8375 in one 
 candidate, because it has no out-of-fold probabilities.
 
 > **A note on honesty:** the first version of this project tuned its threshold on the test set and drew
-> its cost curve from a formula. Both are gone. The dashboard computes its profit curve in the browser
+> its cost curve from a formula. Both are gone. The website computes its profit curve in the browser
 > from the shipped predictions (`src/lib/decision.ts`), and CI compares it with the Python functions
 > (`tests/test_decision_parity.py`, `src/lib/decision.test.ts`).
 
@@ -162,7 +162,7 @@ customer differently by construction.
 │   ├── churn_intel/           #   the package: features, models, calibration, decision, API parts
 │   ├── config.yaml            #   every assumption in one place
 │   └── train.py               #   one-command reproduction (python train.py)
-├── src/                       # React + TypeScript dashboard (Vite, shadcn/ui)
+├── src/                       # the website: React + TypeScript (Vite, Tailwind)
 ├── data/
 │   └── telco_churn.csv
 ├── models/
@@ -184,8 +184,9 @@ customer differently by construction.
 
 **FastAPI backend** (`backend/`, package `churn_intel`) does data cleaning,
 feature engineering, model training/selection, the profit model, and inference
-behind a REST API. **React/Vite/shadcn dashboard** (`src/`) talks to it over
-HTTP. **Jupyter notebook** (`notebooks/`) is exploratory research only — see
+behind a REST API. **The website** (`src/`, React and Vite)
+works out every decision in the browser from the recorded predictions; it calls the API only
+to score a new customer. **Jupyter notebook** (`notebooks/`) is exploratory research only — see
 the note in its first cell and `DEPLOYMENT.md`.
 
 The backend serializes one artifact (`models/churn_model.pkl`): the fitted

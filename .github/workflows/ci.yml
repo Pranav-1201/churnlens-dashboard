@@ -130,15 +130,22 @@ jobs:
       - name: Type check (and prove it compiled real files)
         run: |
           npx tsc -p tsconfig.app.json --noEmit --listFiles > /tmp/tsc-files.txt
-          n=$(grep -vc node_modules /tmp/tsc-files.txt)
-          echo "first-party files compiled: $n"
-          test "$n" -gt 50
+          n=$(grep -v node_modules /tmp/tsc-files.txt | grep -cE "\.tsx?$")
+          tracked=$(git ls-files "src/*.ts" "src/*.tsx" | wc -l)
+          echo "first-party files compiled: $n of $tracked"
+          test "$n" -gt 0 && test "$n" -eq "$tracked"
 
       - name: Unit tests
         run: npm run test
 
       - name: Production build
         run: npm run build
+
+      - name: The first script a visitor downloads stays under 300 kB
+        run: |
+          size=$(cat dist/assets/index-*.js | wc -c)
+          echo "main chunk: $size bytes"
+          test "$size" -gt 1000 && test "$size" -lt 300000
 
   e2e:
     # Roadmap C9. Builds the frontend, starts the API in production mode (read-only, as it
@@ -175,8 +182,8 @@ jobs:
       - name: Production-mode end-to-end tests
         run: npx playwright test
 
-      - name: Keep the failure evidence
-        if: failure()
+      - name: Keep the page pictures and any failure evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-results

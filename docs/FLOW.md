@@ -32,11 +32,11 @@ main.py:run_pipeline_endpoint  (X-API-Key checked by auth.require_api_key when C
 client polls GET /pipeline-status/{job_id}, then GET /results/{job_id}
 ```
 
-## 3. Dashboard read path
+## 3. Read path of the API
 
-`/metrics`, `/eda`, `/shap/{i}`, `/shap-global` all read `_last_results` (module-level dict in `main.py`, loaded at import from `models/last_run.json` if its format is current, else from `models/results_snapshot.json`). With no previous run they return 404/204 — the dashboard then shows its empty state.
+`/metrics`, `/eda`, `/shap/{i}`, `/shap-global` all read `_last_results` (module-level dict in `main.py`, loaded at import from `models/last_run.json` if its format is current, else from `models/results_snapshot.json`). With no previous run they return 404/204. The website does not use these endpoints; it loads the snapshot itself (section 5).
 
-The threshold and business pages do not wait for the API: `useDecision` computes their figures in the browser with `src/lib/decision.ts` from the predictions in the loaded results. A change to `decision.py` therefore also touches `decision.ts` and `tests/fixtures/decision_parity.json` (run `python backend/export_decision_parity.py`, also after every retrain).
+No page waits for the API: `useScenario` calls `src/lib/scenario.ts`, which computes every decision in the browser with `src/lib/decision.ts` from the predictions in the loaded results. A change to `decision.py` therefore also touches `decision.ts` and `tests/fixtures/decision_parity.json` (run `python backend/export_decision_parity.py`, also after every retrain).
 
 ## 4. Offline training
 
@@ -44,12 +44,12 @@ The threshold and business pages do not wait for the API: `useDecision` computes
 
 ## 5. Frontend data flow
 
-`src/services/api.ts` (base URL from `VITE_API_URL` / `VITE_API_BASE_URL`, default `http://localhost:8000`) -> `src/stores/pipelineStore.ts` (run state, results) -> hooks in `src/hooks/` -> pages. There is no auth header handling in the frontend yet.
+`src/services/api.ts` (base URL from `VITE_API_URL` / `VITE_API_BASE_URL`, default `http://localhost:8000`) -> `src/stores/pipelineStore.ts` (run state, results) -> `WithResults` (loading and missing states) -> pages. Scoring one customer goes through `src/services/score.ts`. There is no auth header handling in the frontend yet.
 
-Where `results` comes from (DEC-015): at start `App` calls `loadSnapshot()`, which fetches `models/results_snapshot.json` as a static asset (Vite `?url`) and fills the store, so no page waits for a pipeline run or for the API. A run started in the browser (`runDemo`, `runWithFile`) replaces it. `<html data-results="snapshot|run">` shows which. Builds with `VITE_READ_ONLY=true` hide the run and upload controls. Route errors are caught by `RouteErrorBoundary` in `DashboardLayout`. The production-mode end-to-end test is `e2e/production.spec.ts` (`npm run test:e2e`, CI job `e2e`).
+Where `results` comes from (DEC-015): at start `App` calls `loadSnapshot()`, which fetches `models/results_snapshot.json` as a static asset (Vite `?url`) and fills the store, so no page waits for a pipeline run or for the API. A run started in the browser (`runDemo`, `runWithFile`) replaces it. `<html data-results="snapshot|run">` shows which. Builds with `VITE_READ_ONLY=true` hide the run and upload controls. Route errors are caught by `RouteErrorBoundary` in `Shell`. The production-mode end-to-end tests are `e2e/production.spec.ts` and `e2e/layout.spec.ts` (`npm run test:e2e`, CI job `e2e`).
 
 ## Where bugs tend to live (gaps between files)
 
 - `features.py` <-> pickled artifact: module/function rename silently breaks loading.
 - `pipeline.py` results dict <-> `src/types/api.ts` <-> pages: a renamed key becomes an empty chart.
-- `config.yaml` costs <-> README/dashboard numbers: both must be regenerated when costs change.
+- `config.yaml` costs <-> README and website numbers: both must be regenerated when costs change.

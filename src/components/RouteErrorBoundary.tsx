@@ -1,5 +1,4 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 
 interface Props {
   children: ReactNode;
@@ -13,7 +12,7 @@ interface State {
 
 /**
  * Roadmap F14. Without a boundary, one exception while rendering a page unmounts the whole
- * app and leaves a blank screen. This keeps the layout (sidebar, header) alive, says what
+ * app and leaves a blank screen. This keeps the header and menu alive, says what
  * happened, and offers a way back. Errors are still logged for debugging.
  */
 export class RouteErrorBoundary extends Component<Props, State> {
@@ -39,15 +38,14 @@ export class RouteErrorBoundary extends Component<Props, State> {
     if (!this.state.error) return this.props.children;
 
     return (
-      <div role="alert" className="glass-card p-6 max-w-xl space-y-3">
-        <h2 className="text-lg font-semibold">This page hit a problem</h2>
-        <p className="text-sm text-muted-foreground">
-          The rest of the app is still working. You can try this page again or pick another page
-          from the sidebar.
+      <div role="alert" className="max-w-prose space-y-4 py-14">
+        <h2 className="text-2xl">This page hit a problem</h2>
+        <p className="text-muted-foreground">
+          The rest of the site still works. Try this page again, or choose another one from the menu.
         </p>
-        <Button variant="outline" onClick={this.retry}>
+        <button type="button" className="button" onClick={this.retry}>
           Try again
-        </Button>
+        </button>
       </div>
     );
   }

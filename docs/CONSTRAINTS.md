@@ -27,4 +27,4 @@ Read this before touching code. "Allow" means "allow within these limits". Sourc
 - CI runs only on pushes/PRs to `main` (plus a weekly cron): open a PR to get a run.
 
 ## Scope guard
-No segmentation, confidence scoring, recommender or dashboard redesign without an explicit go-ahead. [HANDOFF §6]
+No segmentation, confidence scoring, recommender or further redesign without an explicit go-ahead. [HANDOFF §6; the 2026-12 redesign had one, DEC-024]

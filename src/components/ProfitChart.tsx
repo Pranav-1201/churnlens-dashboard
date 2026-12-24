@@ -1,47 +1,29 @@
-import {
-  Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { CHART_COLORS } from "@/constants/chartColors";
-import type { DecisionView } from "@/hooks/useDecision";
-import { money } from "@/lib/format";
-
-const TICK = { fontSize: 10, fill: "hsl(var(--muted-foreground))" };
+import { money, percent } from "@/lib/format";
+import type { Outcome } from "@/lib/scenario";
+import { AXIS, GRID, INK, PRIMARY, TOOLTIP } from "@/lib/chartStyle";
 
 /** Expected profit at every threshold, exactly as computed. */
-export function ProfitChart({ decision, current }: { decision: DecisionView; current?: number }) {
-  const { curve, chosen, deployedThreshold, asShipped } = decision;
-  const line = (x: number, color: string, label: string, dash?: string) => (
-    <ReferenceLine
-      x={x}
-      stroke={color}
-      strokeDasharray={dash}
-      label={{ value: label, fill: color, fontSize: 10, position: "insideTop" }}
-    />
-  );
+export function ProfitChart({ outcome }: { outcome: Outcome }) {
   return (
     <ResponsiveContainer width="100%" height={300}>
-      <AreaChart data={curve}>
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-        <XAxis dataKey="threshold" tick={TICK} />
-        <YAxis tick={TICK} width={70} tickFormatter={(v: number) => money(v)} />
+      <LineChart data={outcome.curve} margin={{ top: 20, right: 12, bottom: 20 }} accessibilityLayer={false}>
+        <CartesianGrid stroke={GRID} vertical={false} />
+        <XAxis
+          dataKey="threshold" type="number" domain={[0, 1]} tick={AXIS} tickFormatter={(v: number) => percent(v, 0)}
+          label={{ value: "Contact from this churn probability", position: "insideBottom", offset: -12, ...AXIS }}
+        />
+        <YAxis tick={AXIS} width={76} tickFormatter={(v: number) => money(v)} />
         <Tooltip
+          {...TOOLTIP}
           formatter={(v: number) => [money(v), "Expected profit"]}
-          labelFormatter={(l) => `Contact when churn probability is at least ${l}`}
+          labelFormatter={(v: number) => `Contact from ${percent(v, 0)}`}
         />
-        <ReferenceLine y={0} stroke="hsl(var(--muted-foreground))" />
-        {chosen.threshold < 1 && line(chosen.threshold, CHART_COLORS[1], "Break-even", "5 5")}
-        {!asShipped && line(deployedThreshold, CHART_COLORS[2], "Live model", "2 4")}
-        {current !== undefined && line(current, CHART_COLORS[0], "Yours")}
-        <Area
-          type="monotone"
-          dataKey="profit"
-          stroke={CHART_COLORS[0]}
-          fill={CHART_COLORS[0]}
-          fillOpacity={0.1}
-          isAnimationActive={false}
-        />
-      </AreaChart>
+        <ReferenceLine y={0} stroke={INK} />
+        {outcome.point && <ReferenceLine x={outcome.point.threshold} stroke={INK} strokeWidth={2} />}
+        <Line dataKey="profit" stroke={PRIMARY} strokeWidth={2} dot={false} isAnimationActive={false} />
+      </LineChart>
     </ResponsiveContainer>
   );
 }

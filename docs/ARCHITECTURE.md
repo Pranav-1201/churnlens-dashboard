@@ -1,16 +1,16 @@
 # ChurnLens — Architecture (the map, not the detail)
 
-Last verified against the code: 2026-12-23 (branch `phase-4/switch`). If you change a module boundary, update this file in the same PR.
+Last verified against the code: 2026-12-24 (branch `phase-5/redesign`). If you change a module boundary, update this file in the same PR.
 
 ## Shape of the system
 
 ```
 Browser (React SPA, Vite build)            FastAPI backend (one process)             Files on disk
 -------------------------------            -----------------------------             -------------
-src/pages/*  (23 pages, lazy-loaded)  -->  backend/main.py  (HTTP surface)           models/churn_model.pkl   (deployed artifact)
-src/services/api.ts (axios + fetch)        backend/churn_intel/  (domain package)     models/last_run.json     (warm start; gitignored)
+src/pages/*  (six pages, lazy-loaded) -->  backend/main.py  (HTTP surface)           models/churn_model.pkl   (deployed artifact)
+src/services/{api,score}.ts (fetch)        backend/churn_intel/  (domain package)     models/last_run.json     (warm start; gitignored)
 src/stores/pipelineStore.ts (zustand)                                                 data/telco_churn.csv     (demo dataset)
-src/hooks/* (react-query wrappers)                                                    backend/config.yaml      (costs, splits, paths)
+src/hooks/useScenario.ts (address)                                                    backend/config.yaml      (costs, splits, paths)
 ```
 
 Two very different workloads share one process:
@@ -42,11 +42,22 @@ Other backend scripts: `train.py` (produces the artifact), `seed_demo_run.py` (w
 
 ## Frontend
 
-23 routed pages under `/dashboard/*` plus `Landing`. Data pages read the last pipeline result through `usePipelineResults`; `useDecision` computes every profit figure in the browser with `src/lib/decision.ts`, from the predictions in the results. `src/data/ann_history.json` and some pages (Optuna, ANN training) are static notebook records — they must say so on screen.
+Six pages (DEC-024): `Home`, `Decide`, `Customer`, `Evidence`, `Method` ("Data and method") and `About`, inside `src/layouts/Shell.tsx`. `Run` exists only in builds that are not read-only.
+
+| File | Responsibility |
+|---|---|
+| `src/lib/decision.ts` | The arithmetic of `decision.py`, checked against it through `tests/fixtures/decision_parity.json`. |
+| `src/lib/scenario.ts` | Reads the four inputs, applies the contact limit, picks which profit range to show. |
+| `src/hooks/useScenario.ts` | Keeps the inputs in the address, so that a link shows the same answer. |
+| `src/services/score.ts` | Scores one customer; waits for a sleeping API and names what went wrong. |
+| `src/lib/links.ts` | Where each address of the first interface leads now. |
+| `src/components/Figure.tsx` | A chart with its reading in words and its data as a table. |
+
+The look is described in `docs/DESIGN.md`. `src/data/ann_history.json` and the Optuna trials are recorded experiments, and the Evidence page says so.
 
 ## Deployment artifacts
 
-`backend/Dockerfile` (python:3.11-slim, non-root, `--workers 1`), `Dockerfile.frontend` (Vite build served by Caddy), `docker-compose.yml`, `.github/workflows/ci.yml` (jobs: `test`, `docker`, `catboost-thread-check`, weekly `slow`).
+`backend/Dockerfile` (python:3.11-slim, non-root, `--workers 1`), `Dockerfile.frontend` (Vite build served by Caddy), `docker-compose.yml`, `.github/workflows/ci.yml` (jobs: `test`, `frontend`, `docker`, `catboost-thread-check`, `e2e`, informational `audit`, weekly `slow`).
 
 ## Invariants worth protecting
 

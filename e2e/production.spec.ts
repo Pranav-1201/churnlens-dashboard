@@ -1,44 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Roadmap C9 / Phase 1. A visitor to a production deployment cannot run the pipeline
-// (the API is read-only), so every page must show the committed results on its own.
-// Before this test existed, "Try Demo" failed and 12 of 23 routes said "Run the pipeline".
+import { OLD_ROUTES } from "../src/lib/links";
 
-const MODEL_ROUTES = [
-  "logistic",
-  "decision-tree",
-  "random-forest",
-  "xgboost",
-  "lightgbm",
-  "catboost",
-  "stacking",
-].map((m) => `/dashboard/models/${m}`);
+// Roadmap C9. A visitor to a production deployment cannot run the pipeline (the API is
+// read-only), so every page must show the committed results on its own. Before this test
+// existed, the demo failed and 12 of 23 routes were empty.
 
-const PAGE_ROUTES = [
-  "",
-  "system-check",
-  "data-overview",
-  "eda",
-  "cleaning",
-  "features",
-  "encoding",
-  "split",
-  "comparison",
-  "threshold",
-  "cv-check",
-  "optuna",
-  "tuned-model",
-  "shap-global",
-  "shap-single",
-  "ann-training",
-  "ann-eval",
-  "business",
-  "final-summary",
-  "model-saving",
-  "settings",
-].map((p) => (p ? `/dashboard/${p}` : "/dashboard"));
-
-const ROUTES = [...PAGE_ROUTES, ...MODEL_ROUTES];
+const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about"];
 
 /** Collects uncaught page errors and console errors so a route cannot "pass" while broken. */
 function watchErrors(page: Page): string[] {
@@ -50,57 +18,129 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
-async function expectShowsData(page: Page, route: string) {
-  await page.goto(route);
+async function open(page: Page, address: string) {
+  await page.goto(address);
+  await expect(page.locator("html")).toHaveAttribute("data-results", "snapshot");
+  await expect(page.locator("h1")).toBeVisible();
   await page.waitForLoadState("networkidle");
-  // The two empty-state / failure sentences a visitor used to see in production.
-  await expect(page.getByText("Run the pipeline")).toHaveCount(0);
-  await expect(page.getByText("Pipeline failed")).toHaveCount(0);
-  // Positive proof the results arrived (set by the store once results are loaded).
-  await expect(page.locator("html")).toHaveAttribute("data-results", /snapshot|run/);
 }
 
-test.describe("production mode shows the product", () => {
-  test("the sweep covers every route in the app", () => {
-    expect(ROUTES.length).toBe(28);
-  });
-
-  for (const route of ROUTES) {
-    test(`${route} shows data from a cold load`, async ({ page }) => {
-      const errors = watchErrors(page);
-      await expectShowsData(page, route);
-      expect(errors).toEqual([]);
-    });
-  }
-
-  // Roadmap 2b / DEC-011: a free API instance sleeps when idle, so no chart may wait for it.
-  for (const route of ["/dashboard/threshold", "/dashboard/business"]) {
-    test(`${route} draws its profit curve with the API unreachable`, async ({ page }) => {
-      await page.route("http://localhost:8000/**", (r) => r.abort());
-      await page.goto(route);
-      await expect(page.locator("svg.recharts-surface").first()).toBeVisible();
-      await expect(page.getByText(/unavailable/i)).toHaveCount(0);
-    });
-  }
-
-  test("a results page survives a reload",async ({ page }) => {
-    await expectShowsData(page, "/dashboard/comparison");
+for (const path of PAGES) {
+  test(`${path} works from a cold load and after a reload`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await open(page, path);
+    await expect(page.getByRole("main")).not.toContainText(/NaN|undefined|Loading the results/);
     await page.reload();
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByText("Run the pipeline")).toHaveCount(0);
-    await expect(page.locator("html")).toHaveAttribute("data-results", /snapshot|run/);
+    await expect(page.locator("html")).toHaveAttribute("data-results", "snapshot");
+    await expect(page.locator("h1")).toBeVisible();
+    expect(errors).toEqual([]);
   });
 
-  test("the landing page does not offer to run what the server forbids", async ({ page }) => {
-    await page.goto("/");
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByRole("button", { name: /demo/i })).toHaveCount(0);
-    await expect(page.getByText(/upload/i)).toHaveCount(0);
+  test(`${path} needs no API`, async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes(":8000")) asked.push(r.url());
+    });
+    await page.route("http://localhost:8000/**", (r) => r.abort());
+    await open(page, path);
+    expect(asked).toEqual([]);
   });
+}
 
-  test("visiting the landing page does not bounce away from it", async ({ page }) => {
-    await page.goto("/");
-    await page.waitForLoadState("networkidle");
-    await expect(page).toHaveURL(/\/$/);
+test("every address of the first interface still leads somewhere", async ({ page }) => {
+  for (const [from, to] of Object.entries(OLD_ROUTES)) {
+    await page.goto(from.replace(":modelId", "xgboost"));
+    await expect(page).toHaveURL(new RegExp(`${to}$`));
+  }
+});
+
+test("a link to a section scrolls to it below the header", async ({ page }) => {
+  await open(page, "/evidence#held-out");
+  await expect(page.locator("#held-out h2")).toBeInViewport();
+});
+
+test("the charts draw", async ({ page }) => {
+  await open(page, "/decide");
+  await expect(page.locator("svg.recharts-surface path.recharts-line-curve")).toHaveCount(1);
+  await open(page, "/evidence");
+  await expect(page.locator("svg.recharts-surface")).toHaveCount(5);
+});
+
+test("a shared link opens with the same answer", async ({ page }) => {
+  await open(page, "/decide");
+  await page.getByRole("textbox", { name: "Offers that work" }).fill("50");
+  await expect(page).toHaveURL(/\?success=50$/);
+  await expect(page.getByText(/^Contact [\d,]+ of/)).not.toHaveText(/2,918/);
+  const answer = await page.getByText(/^Contact [\d,]+ of/).textContent();
+  const other = await page.context().newPage();
+  await open(other, page.url());
+  await expect(other.getByText(/^Contact [\d,]+ of/)).toHaveText(answer!);
+});
+
+test("a customer is scored by the live API", async ({ page }) => {
+  await open(page, "/customer");
+  await page.getByLabel("Months as a customer").fill("3");
+  const reply = page.waitForResponse((r) => r.url().endsWith("/predict") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Score this customer" }).click();
+  const { probability } = await (await reply).json();
+  await expect(page.getByText(`${(probability * 100).toFixed(1)}%`)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What moved the score" })).toBeVisible();
+});
+
+test("the site does not offer what the server forbids", async ({ page }) => {
+  await open(page, "/");
+  await expect(page.getByText(/run the pipeline|upload/i)).toHaveCount(0);
+  await page.goto("/run");
+  await expect(page.locator("h1")).toHaveText("Page not found");
+});
+
+test.describe("with the keyboard on a phone", () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  test("the menu opens, closes with Escape and leads to a page that takes the focus", async ({ page }) => {
+    await open(page, "/");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to the content" })).toBeFocused();
+    const menu = page.getByRole("button", { name: "Menu" });
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    const evidence = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Evidence" });
+    await expect(evidence).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(evidence).toBeHidden();
+    await page.keyboard.press("Enter");
+    await evidence.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("h1")).toHaveText("Why the answer can be trusted");
+    await expect(evidence).toBeHidden();
+    await expect(page.getByRole("main")).toBeFocused();
+  });
+});
+
+test.describe("scoring on a small phone", () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test("brings the new probability onto the screen", async ({ page }) => {
+    await open(page, "/customer");
+    await page.getByLabel("Months as a customer").fill("3");
+    const reply = page.waitForResponse((r) => r.url().endsWith("/predict") && r.request().method() === "POST");
+    await page.getByRole("button", { name: "Score this customer" }).click();
+    const { probability } = await (await reply).json();
+    await expect(page.getByText(`${(probability * 100).toFixed(1)}%`)).toBeInViewport();
+  });
+});
+
+test.describe("for a visitor whose system is dark", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("the site is dark until they choose light, and remembers it", async ({ page }) => {
+    await open(page, "/about");
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.screenshot({ path: "test-results/pages/about-dark.png", fullPage: true });
+    await open(page, "/decide");
+    await page.screenshot({ path: "test-results/pages/decide-dark.png", fullPage: true });
+    await page.getByRole("button", { name: "Light theme" }).click();
+    await page.reload();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
   });
 });

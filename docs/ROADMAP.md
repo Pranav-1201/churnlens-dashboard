@@ -10,12 +10,12 @@ ChurnLens has a sound model pipeline and an interface that is not yet a product.
 
 Strengths: model and threshold are chosen on out-of-fold predictions, training and serving share one pipeline object, the cost curves are real, and the backend suite runs in CI (114 tests passed on the Phase C branch, RAN).
 
-Phases A (CI foundation), B (deploy blockers), C (honesty fixes) and 1 (production shows the product, PR #18) are merged. Phase 2 (remaining honesty) was finished on 2026-12-23 (PR #21). Row 2b was built the same day (PR #22). Phase 3 has its rate limiting and response hardening (DEC-020); the deployment itself waits for the hosting accounts. Phase 4 was built the same day (PR #24, PR #25 and the switch-over pull request).
+Phases A (CI foundation), B (deploy blockers), C (honesty fixes) and 1 (production shows the product, PR #18) are merged. Phase 2 (remaining honesty) was finished on 2026-12-23 (PR #21). Row 2b was built the same day (PR #22). Phase 3 has its rate limiting and response hardening (DEC-020); the deployment itself waits for the hosting accounts. Phase 4 was built the same day (PR #24, PR #25 and the switch-over, PR #26). Phase 5 was built on 2026-12-24 (PR #30), except for the automated accessibility check: it needs a new development package, which the maintainer has not approved yet.
 
 What holds it back:
 
 1. **Production mode shows no product.** Results live only in an in-memory browser store that a pipeline run fills, and read-only production forbids the run. The demo button fails and the results pages are empty. The committed snapshot is loaded by the server and never requested by the frontend. Results are also lost on reload. (RAN + SRC)
-2. **The interface is a stock dashboard and breaks on phones.** 23 pages follow the notebook's steps. At a 375 px width the page is 581 px wide. (RAN)
+2. *(Fixed in Phase 5, DEC-024.)* **The interface is a stock dashboard and breaks on phones.** 23 pages follow the notebook's steps. At a 375 px width the page is 581 px wide. (RAN)
 3. **Some displayed values are still not real.** The Optuna chart is generated with `Math.random`, the ANN ROC curve is a formula, SHAP risk directions come from a hard-coded name list, and several data pages are typed-in values true only for the demo file. (SRC)
 4. *(Fixed in Phase 4, DEC-022 and DEC-023.)* **The cost model assumes every retention offer works.** `business_cost` prices only misses and false alarms. That assumption, not the data, puts the threshold at 0.07. (SRC)
 5. *(Fixed in Phase 4.)* **Open methodology items.** The score is shown as a probability without calibration, and the selected model is not distinguishable from logistic regression within fold-to-fold spread (CatBoost 0.8437 ± 0.0095, logistic regression 0.8476 ± 0.0112 cross-validated AUC, RAN from the results).

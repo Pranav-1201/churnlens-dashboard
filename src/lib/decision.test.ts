@@ -15,6 +15,7 @@ import {
   contactEverybody,
   economicsProblem,
   profitCurve,
+  profitRange,
   SAVE_RATES,
   saveRateSweep,
   THRESHOLD_GRID,
@@ -38,6 +39,7 @@ interface Case {
   best: number | null;
   best_within_budget: number | null;
   contact_everybody: number;
+  locked_range: [number, number];
   sweep: SweepPoint[];
 }
 
@@ -70,6 +72,8 @@ describe("the browser's decision model equals the Python functions", () => {
     expect(bestPoint(curve)?.threshold ?? null).toBe(c.best);
     expect(bestPoint(curve, c.max_contacts)?.threshold ?? null).toBe(c.best_within_budget);
     expect(contactEverybody(oof, e)).toBe(c.contact_everybody);
+    const [locked] = profitCurve(oof, e, [thresholdFor(e)]);
+    expect(profitRange(locked, oof.probs.length, e)).toEqual(c.locked_range);
     expect(saveRateSweep(oof, c.value, c.offer_cost)).toEqual(c.sweep);
   });
 });

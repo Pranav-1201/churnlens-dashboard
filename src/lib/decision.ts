@@ -95,6 +95,21 @@ export function profitCurve(
   });
 }
 
+const Z95 = 1.959963984540054;
+
+/** 95% range of a point's profit for a different mix of customers. Refitting the model would
+ *  widen it. The three possible amounts per customer and their counts fix the spread. */
+export function profitRange(
+  point: Pick<ProfitPoint, "tp" | "fp" | "profit">,
+  customers: number,
+  { value, offerCost, saveRate }: Economics,
+): [number, number] {
+  const kept = saveRate * value - offerCost;
+  const squares = point.tp * kept * kept + point.fp * offerCost * offerCost;
+  const spread = Math.sqrt(Math.max(0, squares - (point.profit * point.profit) / customers));
+  return [point.profit - Z95 * spread, point.profit + Z95 * spread];
+}
+
 /** The most profitable point; on a tie the higher threshold, which contacts fewer people.
  *  Null means "contact nobody": no allowed threshold earns more than zero. */
 export function bestPoint(curve: ProfitPoint[], maxContacts = Infinity): ProfitPoint | null {

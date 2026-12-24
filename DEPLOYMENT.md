@@ -12,7 +12,7 @@ observability added in Phase 6.
 +------------------+      HTTP (JSON)      +------------------------+
 |  Frontend        | ---------------------> |  Backend               |
 |  React/Vite/     | <---------------------- |  FastAPI (uvicorn)     |
-|  shadcn, served  |                        |  churn_intel package   |
+|  static, served  |                        |  churn_intel package   |
 |  by Caddy (SPA)  |                        |  1 worker, in-process  |
 +------------------+                        |  job tracker           |
                                              +-----------+------------+
