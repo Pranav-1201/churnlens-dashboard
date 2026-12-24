@@ -159,7 +159,8 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 
 **2026-12-24 (evening) — model: `claude-opus-5-6` (Claude Code). Everything merged; the API is live.**
 - Did: merged PR #26, #30, #31, #34, #33 and #36 (contact details, Content-Security-Policy in the HTML, deployed commit on Render; DEC-026). Closed Dependabot #7. Deployed the API on Render and measured its proxy setting (`docs/LAUNCH.md`, "The live API").
-- Left: the website on Cloudflare Pages and automatic deployment (both need the maintainer to give the hosts access to this repository), then `CORS_ORIGINS`, the checks 11 to 20 in `docs/LAUNCH.md`, a résumé file without a phone number. The accessibility check (axe) is PR #38; it found the faded out-of-date result on the customer page.
+- Then the website went live on Cloudflare Pages; both hosts deploy every merge. Using it showed that changing the months left the old total in the form and gave a meaningless score; the total now follows.
+- Left: the open rows of `docs/LAUNCH.md`, a résumé file without a phone number. The accessibility check (axe) is PR #38; it found the faded out-of-date result on the customer page.
 - Do not merge Dependabot #13 as it is: it drops the `-r requirements.txt` line and adds about 20 NVIDIA packages.
 - Watch out: GitHub reported false conflicts after #26, because `main` and the stacked branches had merged the same two branches separately. Merging `main` into the lowest branch and carrying it up solved it.
 

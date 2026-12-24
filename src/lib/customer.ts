@@ -29,6 +29,15 @@ export function withChange(customer: CustomerInput, key: keyof CustomerInput, va
 
 export type CustomerText = Record<"tenure" | "MonthlyCharges" | "TotalCharges", string>;
 
+/** Change one number. The total follows the months and the monthly charge: in the data it is 0.7 to 1.6 times
+ *  their product, and a total that contradicts them gives a probability that means nothing. */
+export function withNumber(text: CustomerText, key: keyof CustomerText, value: string): CustomerText {
+  const next = { ...text, [key]: value };
+  const problems = customerProblems(next);
+  if (key === "TotalCharges" || problems.tenure || problems.MonthlyCharges) return next;
+  return { ...next, TotalCharges: String(Math.round(Number(next.tenure) * Number(next.MonthlyCharges) * 100) / 100) };
+}
+
 /** What is wrong with the typed numbers. The limits are the API's own. */
 export function customerProblems(text: CustomerText): Partial<CustomerText> {
   const n = (s: string) => (s.trim() === "" ? NaN : Number(s));

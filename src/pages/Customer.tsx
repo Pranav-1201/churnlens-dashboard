@@ -4,7 +4,7 @@ import { BarList } from "@/components/Figure";
 import { Page } from "@/components/Page";
 import { WithResults } from "@/components/WithResults";
 import { useScenario } from "@/hooks/useScenario";
-import { choices, customerProblems, withChange, type CustomerText } from "@/lib/customer";
+import { choices, customerProblems, withChange, withNumber, type CustomerText } from "@/lib/customer";
 import { thresholdFor } from "@/lib/decision";
 import { featureLabel } from "@/lib/features";
 import { money, percent } from "@/lib/format";
@@ -212,7 +212,7 @@ function Tool({ results }: { results: PipelineResults }) {
                 value={text[key]}
                 aria-invalid={problems[key] ? true : undefined}
                 aria-describedby={problems[key] ? `${id}-${key}-problem` : undefined}
-                onChange={(e) => { setText({ ...text, [key]: e.target.value }); edited(); }}
+                onChange={(e) => { setText(withNumber(text, key, e.target.value)); edited(); }}
               />
               {problems[key] && (
                 <p id={`${id}-${key}-problem`} role="alert" className="mt-1 text-sm text-risk">{problems[key]}</p>
@@ -220,6 +220,9 @@ function Tool({ results }: { results: PipelineResults }) {
             </div>
           ))}
         </div>
+        <p className="text-sm text-muted-foreground">
+          The total follows the months and the monthly charge. Change it last, if you know the real one.
+        </p>
         {GROUPS.map(([title, keys]) => (
           <fieldset key={title}>
             <legend className="mb-3 font-serif text-lg font-semibold">{title}</legend>
