@@ -42,6 +42,6 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 
 `scripts/load_test.py` runs in the CI job `e2e` against the API in production mode: 20 visitors at once for 15 seconds, each request from its own address, then one visitor who asks too often. It fails if a request fails, if the slowest 5% take over a second, or if the limit does not work.
 
-LOADRESULT
+First run, 2026-12-24, on a GitHub Actions machine: 1,042 answers (69 per second), none failed, half within 283 ms, 95% within 340 ms, slowest 485 ms. The visitor who asked 260 times was refused 140 times.
 
 The free host has a fraction of a processor, so expect slower answers there. Do not run the script against it: a real host replaces the address header, so the request limit would refuse most of the test.
