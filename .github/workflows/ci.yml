@@ -198,6 +198,17 @@ jobs:
       - name: Production-mode end-to-end tests
         run: npx playwright test
 
+      - name: Load test of the scoring service, in production mode
+        working-directory: backend
+        env:
+          CHURNLENS_ENV: production
+          CORS_ORIGINS: http://localhost:4173
+          CHURNLENS_TRUSTED_PROXIES: "1"
+        run: |
+          python -m uvicorn main:app --port 8001 > /tmp/api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8001/livez > /dev/null && break; sleep 1; done
+          python ../scripts/load_test.py http://127.0.0.1:8001 || { tail -20 /tmp/api.log; exit 1; }
+
       - name: Keep the page pictures and any failure evidence
         if: always()
         uses: actions/upload-artifact@v4
