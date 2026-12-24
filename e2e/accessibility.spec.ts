@@ -56,7 +56,7 @@ test("the check notices a problem", async ({ page }) => {
   await open(page, "/about");
   await page.evaluate(() => {
     document.querySelector("main")!.append(document.createElement("button"));
-    document.querySelector<HTMLElement>("main p")!.style.color = getComputedStyle(document.body).backgroundColor;
+    document.querySelector<HTMLElement>("main p")!.style.opacity = "0.4";
   });
   const found = (await serious(page)).join("\n");
   expect(found).toContain("button-name");

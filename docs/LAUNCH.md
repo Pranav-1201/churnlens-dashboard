@@ -8,9 +8,9 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 |---|---|---|---|
 | 1 | All five required checks are green on `main` | CI | Green on the head of each merged pull request (#26, #30, #31, #33, #34), 2026-12-24 |
 | 2 | Accounts at the static host and the container host exist | You | |
-| 3 | The accessibility check of Phase 5 reports no serious violation | Open: needs `@axe-core/playwright` | |
+| 3 | The accessibility check of Phase 5 reports no serious violation | CI (`e2e/accessibility.spec.ts`) | Added in PR #38, merged only when it passes |
 | 4 | The About page has its contact details | Email and LinkedIn are there (2026-12-24). Open: a résumé without a phone number | |
-| 5 | The GitHub repository description names the current model | You | |
+| 5 | The GitHub repository description names the current model | You | 2026-12-24 |
 
 ## Settings
 
