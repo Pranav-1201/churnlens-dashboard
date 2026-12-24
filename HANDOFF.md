@@ -157,6 +157,12 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 
 ## 9. Session log (5-line handoff per session; newest first)
 
+**2026-12-24 (evening) — model: `claude-opus-5-6` (Claude Code). Everything merged; the API is live.**
+- Did: merged PR #26, #30, #31, #34, #33 and #36 (contact details, Content-Security-Policy in the HTML, deployed commit on Render; DEC-026). Closed Dependabot #7. Deployed the API on Render and measured its proxy setting (`docs/LAUNCH.md`, "The live API").
+- Left: the website on Cloudflare Pages and automatic deployment (both need the maintainer to give the hosts access to this repository), then `CORS_ORIGINS`, the checks 11 to 20 in `docs/LAUNCH.md`, the accessibility checker (approval), a résumé file without a phone number, the repository description.
+- Do not merge Dependabot #13 as it is: it drops the `-r requirements.txt` line and adds about 20 NVIDIA packages.
+- Watch out: GitHub reported false conflicts after #26, because `main` and the stacked branches had merged the same two branches separately. Merging `main` into the lowest branch and carrying it up solved it.
+
 **2026-12-24 — model: `claude-opus-5-6` (Claude Code). Roadmap Phase 5 on `phase-5/redesign` (PR #30, stacked on PR #26).**
 - Did: replaced the 23 pages by six (DEC-024), with a design system, inputs in the address, redirects for the old addresses, strict type checks, a layout test at five widths and a 300 kB limit in CI. PR #27 to #29 (dependency updates) are merged.
 - Then Phase 6 on `phase-6/public-site` (stacked on #30): pages written as HTML at build time, privacy page, 404 page, favicon, sitemap (DEC-025).

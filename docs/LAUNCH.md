@@ -17,7 +17,7 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 | # | Where | Setting |
 |---|---|---|
 | 6 | API | `CHURNLENS_ENV=production`, `CORS_ORIGINS=https://<site>`, build argument `GIT_SHA` |
-| 7 | API | `CHURNLENS_TRUSTED_PROXIES`: measure it. With 0 behind a proxy, all visitors share one request limit; with a number that is too high, a visitor can forge an address |
+| 7 | API | `CHURNLENS_TRUSTED_PROXIES=3` on Render, measured (see "The live API" below) |
 | 8 | Website build | `VITE_API_BASE_URL=https://<api>`, `VITE_READ_ONLY=true`, `SITE_URL=https://<site>` |
 | 9 | Website host | `/decide` answers with `decide.html`; an unknown address answers with `404.html` and status 404 |
 | 10 | Website build | The Content-Security-Policy is written into every page and allows connections to `VITE_API_BASE_URL` only, so a new API address needs a new build (DEC-026) |
@@ -27,9 +27,9 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 | # | Check | Evidence |
 |---|---|---|
 | 11 | Both addresses use HTTPS, and HTTP redirects to it | |
-| 12 | `/health` answers 200 with the expected `app_git_commit` and model name | |
+| 12 | `/health` answers 200 with the expected `app_git_commit` and model name | 2026-12-24: `ccca8e9`, Logistic Regression |
 | 13 | An `OPTIONS /predict` from the site's origin is allowed, from another origin it is not | |
-| 14 | `/run-pipeline` and `/upload` are refused, and `/docs` is not served | |
+| 14 | `/run-pipeline` and `/upload` are refused, and `/docs` is not served | 2026-12-24: 403, 403, 404 |
 | 15 | Every page works on a phone and on a computer. A customer can be scored, also after the API has slept | |
 | 16 | Time until the first score after sleep, and when awake | |
 | 17 | A shared link shows its own answer, and its preview shows the picture | |
@@ -37,6 +37,23 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 | 19 | An uptime monitor asks `/health` and reaches you when it fails. Test it once | |
 | 20 | A rollback was drilled and timed (`docs/ROLLBACK.md`, section 4) | |
 | 21 | One week later: turn on HSTS | |
+
+## The live API
+
+Render, free plan (0.1 processor, 512 MB), Singapore, since 2026-12-24: `https://churnlens-api-46di.onrender.com`. The address without `-46di` belongs to somebody else. Settings: Docker, `backend/Dockerfile`, branch `main`, health check `/health`, and the variables `CHURNLENS_ENV=production`, `PORT=8000`, `CHURNLENS_TRUSTED_PROXIES=3`. `CORS_ORIGINS` follows when the website has its address.
+
+- It is built from the public repository address without access to the GitHub account, so a merge does not deploy it. Use "Manual Deploy".
+- Scoring while awake: 0.23 to 0.46 seconds in five requests, measured from India.
+- Request limit: 300 requests in about 5 seconds, each with another forged `X-Forwarded-For`.
+
+| `CHURNLENS_TRUSTED_PROXIES` | Allowed | Refused |
+|---|---|---|
+| 0 | 300 | 0 (the host's own proxies have many addresses) |
+| 3 | 120 | 180 (the same without forged addresses) |
+| 4 | 300 | 0 (the forged address is believed) |
+
+So 3 is the visitor's own address. Measure again if the API gets its own domain or another host.
+- Memory use is not shown on the free plan.
 
 ## Load
 
