@@ -161,7 +161,7 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 - Did: replaced the 23 pages by six (DEC-024), with a design system, inputs in the address, redirects for the old addresses, strict type checks, a layout test at five widths and a 300 kB limit in CI. PR #27 to #29 (dependency updates) are merged.
 - Then Phase 6 on `phase-6/public-site` (stacked on #30): pages written as HTML at build time, privacy page, 404 page, favicon, sitemap (DEC-025).
 - Then the Phase 8 spike (PR #33, one document): the project's Python code trains in WebAssembly with the recorded results; 32 MB to download.
-- Left: the maintainer's review, in this order: PR #26, #30, #31, #33. Phases 3 and 7 need the hosting accounts. An accessibility checker (axe) needs approval as a new development package. The About page needs the LinkedIn and résumé addresses.
+- Left: the maintainer's review, in this order: PR #26, #30, #31, #34, #33. Phases 3 and 7 need the hosting accounts; `docs/LAUNCH.md` lists every step. An accessibility checker (axe) needs approval as a new development package. The About page needs the LinkedIn and résumé addresses.
 - Watch out: merge #26 before #30. Sections 0 to 8 above describe the first interface. The local `venv` still has the Python packages from before PR #28; run `venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt`.
 - Pictures of every page at every width come with each CI run (artifact `playwright-results`). Look at them after a visual change; the tests cannot see ugliness.
 
