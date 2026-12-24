@@ -157,6 +157,12 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 
 ## 9. Session log (5-line handoff per session; newest first)
 
+**2026-12-24 (night) — model: `claude-opus-5-6` (Claude Code). Launch checks.**
+- Did: PR #40 (rollback drill, 51 seconds), PR #41 (theme button in the phone's top bar, `uptime.yml`), first score after sleep measured (47.9 seconds), privacy page corrected.
+- Left: a monitor outside GitHub (needs the maintainer's account), error tracking, HSTS from 2026-12-31, a résumé file, then Stage 2.
+- Watch out: GitHub starts this repository's scheduled workflows 6 to 19 hours late, so `uptime.yml` is not an alert.
+- Watch out: a rollback on Render turns Auto-Deploy off; `docs/ROLLBACK.md` says how to turn it on again.
+
 **2026-12-24 (evening) — model: `claude-opus-5-6` (Claude Code). Everything merged; the API is live.**
 - Did: merged PR #26, #30, #31, #34, #33 and #36 (contact details, Content-Security-Policy in the HTML, deployed commit on Render; DEC-026). Closed Dependabot #7. Deployed the API on Render and measured its proxy setting (`docs/LAUNCH.md`, "The live API").
 - Then the website went live on Cloudflare Pages; both hosts deploy every merge. Using it showed that changing the months left the old total in the form and gave a meaningless score; the total now follows.

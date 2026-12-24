@@ -21,10 +21,13 @@ export default function Privacy() {
         <ul className="max-w-prose list-disc space-y-3 pl-5">
           <li>In your browser: your choice of light or dark theme, once you make one.</li>
           <li>
-            In the scoring service's log: the time, your IP address, the address you asked for and the result code. It
-            also counts requests per IP address in memory, to limit how many one visitor can send.
+            In the scoring service's log: the time, the address you asked for and the result code. It also counts
+            requests per IP address in memory, to limit how many one visitor can send.
           </li>
-          <li>The companies that host the site and the service may keep their own logs.</li>
+          <li>
+            Cloudflare hosts the site and Render hosts the scoring service. Both receive your IP address and may keep
+            their own logs. If the site cannot be reached, your browser may report the failed connection to Cloudflare.
+          </li>
         </ul>
       </Section>
       <Section title="The customers shown">

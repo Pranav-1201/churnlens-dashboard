@@ -1,8 +1,8 @@
 name: Uptime
 
-# Asks the website and the scoring service twice an hour. A failed run is the alert: GitHub
-# emails the maintainer. GitHub may start a run late, and stops the schedule after 60 days
-# without a commit (it writes an email first).
+# Asks the website and the scoring service whether they work. Useful by hand after a deployment.
+# Not a prompt alert: GitHub has started this repository's scheduled runs 6 to 19 hours late
+# (docs/LAUNCH.md, row 19). It also stops the schedule after 60 days without a commit.
 on:
   schedule:
     - cron: "7,37 * * * *"

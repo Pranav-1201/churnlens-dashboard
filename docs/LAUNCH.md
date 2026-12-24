@@ -30,11 +30,11 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 | 12 | `/health` answers 200 with the expected `app_git_commit` and model name | 2026-12-24: `ccca8e9`, Logistic Regression |
 | 13 | An `OPTIONS /predict` from the site's origin is allowed, from another origin it is not | 2026-12-24: 200 and 400 |
 | 14 | `/run-pipeline` and `/upload` are refused, and `/docs` is not served | 2026-12-24: 403, 403, 404 |
-| 15 | Every page works on a phone and on a computer. A customer can be scored, also after the API has slept | 2026-12-24, computer only: pages, an old address, a shared link and one scoring. Open: a real phone, and after sleep |
-| 16 | Time until the first score after sleep, and when awake | |
-| 17 | A shared link shows its own answer, and its preview shows the picture | |
-| 18 | The privacy page still describes what is stored, including at the hosts | |
-| 19 | An uptime monitor asks `/health` and reaches you when it fails. Test it once | |
+| 15 | Every page works on a phone and on a computer. A customer can be scored, also after the API has slept | 2026-12-24: on a computer all pages, an old address, a shared link and one scoring; the maintainer checked it on a phone. Scoring after sleep was measured against the API (row 16), not in the page |
+| 16 | Time until the first score after sleep, and when awake | 2026-12-24: 47.9 seconds after four hours, then 0.3 to 0.4. The page waits up to 90 seconds and says that the service is waking up |
+| 17 | A shared link shows its own answer, and its preview shows the picture | 2026-12-24: `/decide?value=900&cost=40` opens with those numbers; the preview tags and the 1200 x 630 picture are served. Not tried in a messaging app |
+| 18 | The privacy page still describes what is stored, including at the hosts | 2026-12-24: corrected. It names both hosts and the connection reports Cloudflare asks browsers for (`NEL` header); the service's own log holds the proxy's address, not the visitor's |
+| 19 | An uptime monitor asks `/health` and reaches you when it fails. Test it once | **Open.** `.github/workflows/uptime.yml` works when started by hand (drill on 2026-12-24), but GitHub's timer is no alert: in the first four hours it started no run, and all 14 weekly runs of `ci.yml` started 6 to 19 hours late. A monitor outside GitHub is needed |
 | 20 | A rollback was drilled and timed (`docs/ROLLBACK.md`, section 4) | 2026-12-24, API: 51 seconds, no failed health check |
 | 21 | One week later: turn on HSTS | |
 
