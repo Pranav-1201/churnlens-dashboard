@@ -19,7 +19,7 @@ One question: **which customers are worth a retention offer?** Every page either
 
 ## Layout
 
-Usable from 320 px. The menu folds behind a button below 1024 px. Text columns stop at about 68 characters. `e2e/layout.spec.ts` fails if any page is wider than the screen at 320, 375, 768, 1024 or 1440 px.
+Usable from 320 px. The menu folds behind a button below 1024 px; the theme button stays beside it, one touch away. Text columns stop at about 68 characters. `e2e/layout.spec.ts` fails if any page is wider than the screen at 320, 375, 768, 1024 or 1440 px.
 
 ## States
 

@@ -1,0 +1,43 @@
+name: Uptime
+
+# Asks the website and the scoring service twice an hour. A failed run is the alert: GitHub
+# emails the maintainer. GitHub may start a run late, and stops the schedule after 60 days
+# without a commit (it writes an email first).
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      drill:
+        description: "Fail on purpose, to test the alert"
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The website shows its first page
+        env:
+          SITE: https://churnlens.pages.dev
+          DRILL: ${{ inputs.drill }}
+        run: |
+          curl -sSf --max-time 30 --retry 4 --retry-delay 20 --retry-all-errors "$SITE/" -o page.html
+          grep -q "Which customers are worth a retention offer?</h1>" page.html
+          if [ "$DRILL" = "true" ]; then echo "::error::This is a drill. The website works."; exit 1; fi
+
+  scoring-service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The free service sleeps when idle, so the first answer can take over a minute.
+      - name: The scoring service scores a customer
+        env:
+          API: https://churnlens-api-46di.onrender.com
+        run: |
+          curl -sSf --max-time 120 --retry 4 --retry-delay 20 --retry-all-errors "$API/health"
+          curl -sSf --max-time 60 --retry 2 --retry-delay 10 --retry-all-errors \
+            -H "Content-Type: application/json" -d '{}' "$API/predict" | grep -q '"probability":0\.'

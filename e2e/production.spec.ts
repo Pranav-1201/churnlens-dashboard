@@ -213,6 +213,23 @@ test.describe("scoring on a small phone", () => {
   });
 });
 
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 320, height: 640 }, colorScheme: "light" });
+
+  test("the theme changes with one touch, without opening the menu", async ({ page }) => {
+    await open(page, "/");
+    const button = page.getByRole("banner").getByRole("button", { name: "Dark theme" });
+    await expect(button).toBeInViewport({ timeout: 3000 });
+    const box = (await button.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await button.click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.screenshot({ path: "test-results/pages/home-phone-dark.png" });
+    await page.getByRole("button", { name: "Light theme" }).click();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+  });
+});
+
 test.describe("for a visitor whose system is dark", () => {
   test.use({ colorScheme: "dark" });
 
