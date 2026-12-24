@@ -18,7 +18,7 @@ import { loadResults, stubLayout } from "./results";
 const exportToCSV = vi.hoisted(() => vi.fn());
 vi.mock("@/services/exportUtils", () => ({ exportToCSV }));
 
-const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about"];
+const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about", "/privacy"];
 
 let address = "";
 function Address() {

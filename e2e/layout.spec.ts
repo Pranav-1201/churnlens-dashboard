@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 // visitor had to scroll sideways to read a sentence. Nothing may be wider than the screen.
 // Each page is also saved as a picture, which CI keeps, so a layout can be looked at.
 
-const ROUTES = ["/", "/decide", "/customer", "/evidence", "/method", "/about"];
+const ROUTES = ["/", "/decide", "/customer", "/evidence", "/method", "/about", "/privacy"];
 const WIDTHS = [320, 375, 768, 1024, 1440];
 
 for (const route of ROUTES) {

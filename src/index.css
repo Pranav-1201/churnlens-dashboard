@@ -81,6 +81,16 @@
   }
 }
 
+/* See public/start.js. */
+#waiting,
+[data-waiting] #root {
+  display: none;
+}
+[data-waiting] #waiting {
+  display: block;
+  padding: 3.5rem 1.5rem;
+}
+
 @media print {
   :root {
     --background: 0 0% 100%;

@@ -1,0 +1,26 @@
+import { createElement, lazy, type ComponentType } from "react";
+
+type Load = () => Promise<{ default: ComponentType }>;
+export type LazyPage = ComponentType & { preload: () => Promise<void> };
+
+/** A page in its own file. After `preload` it draws at once, without a "Loading" moment. */
+export function lazyPage(load: Load): LazyPage {
+  let ready: ComponentType | null = null;
+  const Later = lazy(load);
+  const LazyPage = () => createElement(ready ?? Later);
+  return Object.assign(LazyPage, {
+    preload: async () => {
+      ready = (await load()).default;
+    },
+  });
+}
+
+/** The public addresses besides the start page. Each is also written as HTML at build time. */
+export const LAZY_PAGES: Record<string, LazyPage> = {
+  "/decide": lazyPage(() => import("../pages/Decide")),
+  "/customer": lazyPage(() => import("../pages/Customer")),
+  "/evidence": lazyPage(() => import("../pages/Evidence")),
+  "/method": lazyPage(() => import("../pages/Method")),
+  "/about": lazyPage(() => import("../pages/About")),
+  "/privacy": lazyPage(() => import("../pages/Privacy")),
+};

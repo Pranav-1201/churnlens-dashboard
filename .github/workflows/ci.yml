@@ -71,7 +71,7 @@ jobs:
           docker stop churnlens-backend
 
       - name: Build frontend image
-        run: docker build -f Dockerfile.frontend --build-arg VITE_API_BASE_URL=http://localhost:8000 -t churnlens-frontend:ci .
+        run: docker build -f Dockerfile.frontend --build-arg VITE_API_BASE_URL=http://localhost:8000 --build-arg SITE_URL=https://example.com -t churnlens-frontend:ci .
 
       - name: Smoke-test frontend container
         run: |
@@ -82,6 +82,22 @@ jobs:
             sleep 2
           done
           if [ -z "$ok" ]; then docker logs churnlens-frontend; exit 1; fi
+          # Each public address must answer with its own text (roadmap Phase 6).
+          check() { curl -s "http://localhost:8080$1" | grep -q "$2" || { echo "$1 does not contain: $2"; exit 1; }; }
+          check / "Which customers are worth a retention offer?</h1>"
+          check /decide "Decide who to contact</h1>"
+          check /customer "Check one customer</h1>"
+          check /evidence "Why the answer can be trusted</h1>"
+          check /method "Data and method</h1>"
+          check /about "About ChurnLens</h1>"
+          check /privacy "Privacy</h1>"
+          check /decide '<link rel="canonical" href="https://example.com/decide" />'
+          check /decide '<meta property="og:image" content="https://example.com/preview.png" />'
+          curl -sf -o /dev/null http://localhost:8080/preview.png
+          check /sitemap.xml "<loc>https://example.com/evidence</loc>"
+          check /nowhere '<div id="root"></div>'
+          status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/nowhere)
+          test "$status" = 404 || { echo "/nowhere answered $status"; exit 1; }
           docker stop churnlens-frontend
 
   catboost-thread-check:

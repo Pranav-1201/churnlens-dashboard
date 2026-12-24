@@ -111,6 +111,7 @@ export default function Shell() {
           <p>Worked out on IBM's public sample of telecom customers, not on live data.</p>
           <p className="flex gap-6">
             {!READ_ONLY && <Link className="link" to="/run">Run the pipeline</Link>}
+            <Link className="link" to="/privacy">Privacy</Link>
             <a className="link" href={REPO_URL}>Source code</a>
           </p>
         </div>

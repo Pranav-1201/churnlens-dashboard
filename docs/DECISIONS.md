@@ -111,3 +111,11 @@ The profit range: a visitor's own inputs get a normal-approximation range (`prof
 Removed: the component library, the chart pages, `bun.lock` and 38 packages. The first script went from 510 kB to 208 kB.
 Not done: the roadmap asks for an automated accessibility check with zero serious violations. The tests cover contrast, headings, accessible names and keyboard use of the menu. A general checker (axe) is not installed.
 Rollback: revert the pull request's merge. No data, model or API changes with it, apart from the new function in `decision.py`.
+
+**DEC-025 — Public pages are written as HTML at build time, without a new package** (2026-12-24, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+Why: the built site was one empty page. Search engines, link previews and visitors on a slow connection saw nothing until the script and the results had loaded.
+How: `npm run build` makes a second, server-side build of the same pages, and `scripts/prerender.mjs` writes one HTML file per public address with its own title and description, both taken from the page itself. In the browser, `src/main.tsx` loads the results and the page's script first and then replaces the HTML in one step. React's hydration is not used: the HTML holds the starting inputs, while a shared link can carry others, and hydration requires the two to be equal.
+Shared links: `public/start.js` runs before the first paint. It sets the theme. For a link with its own inputs it shows "Working out the answer for this link" in place of the page, so nobody reads the answer to other inputs. Inputs and buttons in the HTML are off until the app takes over, because it replaces them and would lose what was typed. Links work throughout.
+Other addresses: `404.html` is an empty page in which the app redirects an old address or says "Page not found". The Caddy image answers with status 404; another host must be set to do the same.
+Public address: the build argument `SITE_URL` adds canonical links, a preview picture (`public/preview.png`) and a sitemap. Without it they are left out.
+Not done: contact details on the About page (waiting for the LinkedIn and résumé addresses) and visitor statistics (they need an account at a provider, and the privacy page would have to change with them).

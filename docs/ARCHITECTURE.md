@@ -42,7 +42,9 @@ Other backend scripts: `train.py` (produces the artifact), `seed_demo_run.py` (w
 
 ## Frontend
 
-Six pages (DEC-024): `Home`, `Decide`, `Customer`, `Evidence`, `Method` ("Data and method") and `About`, inside `src/layouts/Shell.tsx`. `Run` exists only in builds that are not read-only.
+Six pages (DEC-024): `Home`, `Decide`, `Customer`, `Evidence`, `Method` ("Data and method") and `About`, inside `src/layouts/Shell.tsx`. `Privacy` is linked from the footer. `Run` exists only in builds that are not read-only.
+
+The build writes each public page as HTML (`src/entry-server.tsx`, `scripts/prerender.mjs`, DEC-025); `src/main.tsx` takes over once the results are loaded. A new public page goes into `LAZY_PAGES` in `src/lib/pages.ts`.
 
 | File | Responsibility |
 |---|---|
