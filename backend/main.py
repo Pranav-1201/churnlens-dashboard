@@ -40,9 +40,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger("churnlens.api")
 
-# App build identity: baked in at image build time (see backend/Dockerfile
-# and the CI docker job); "unknown" for a bare `uvicorn main:app` dev run.
-APP_GIT_COMMIT = os.environ.get("GIT_SHA", "unknown")
+# App build identity, read once; "unknown" for a bare `uvicorn main:app` dev run.
+APP_GIT_COMMIT = settings.git_commit()
 
 if not os.environ.get("CHURNLENS_API_KEY"):
     logger.warning(

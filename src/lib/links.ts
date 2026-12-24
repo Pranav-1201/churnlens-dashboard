@@ -1,4 +1,6 @@
 export const REPO_URL = "https://github.com/Pranav-1201/churnlens-dashboard";
+export const LINKEDIN_URL = "https://www.linkedin.com/in/pranavupadhyay1201/";
+export const EMAIL = "pranavupadhyay402@gmail.com";
 export const DATA_URL = "https://github.com/IBM-Labs/telco-customer-churn-on-icp4d";
 
 /** Addresses of the first interface, and the page that replaced each (DEC-024). */

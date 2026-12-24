@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
-from churn_intel import artifacts
+from churn_intel import artifacts, settings
 
 
 @pytest.fixture
@@ -77,6 +77,22 @@ def test_health_head_still_reports_unhealthy_model(client, monkeypatch):
 
     monkeypatch.setattr(artifacts, "load_artifact", boom)
     assert client.head("/health").status_code == 503
+
+
+@pytest.mark.parametrize("built, render, expected", [
+    ("abc1234", "f" * 40, "abc1234"),           # an image built with the argument
+    ("unknown", "0123456789abcdef", "0123456"),  # the Dockerfile's default, on Render
+    (None, "0123456789abcdef", "0123456"),
+    ("unknown", None, "unknown"),
+    (None, None, "unknown"),
+])
+def test_git_commit_falls_back_to_the_hosts_variable(monkeypatch, built, render, expected):
+    for name, value in (("GIT_SHA", built), ("RENDER_GIT_COMMIT", render)):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    assert settings.git_commit() == expected
 
 
 def test_health_reports_app_git_commit_key(client):

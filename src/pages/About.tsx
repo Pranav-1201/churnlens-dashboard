@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { Page, Section } from "@/components/Page";
-import { REPO_URL } from "@/lib/links";
+import { EMAIL, LINKEDIN_URL, REPO_URL } from "@/lib/links";
 
 export default function About() {
   return (
@@ -35,6 +35,12 @@ export default function About() {
         <p>
           <a className="link" href={REPO_URL}>ChurnLens on GitHub</a>. Found a mistake?{" "}
           <a className="link" href={`${REPO_URL}/issues`}>Open an issue</a>.
+        </p>
+      </Section>
+      <Section title="Contact">
+        <p>
+          Write to Pranav Upadhyay at <a className="link break-words" href={`mailto:${EMAIL}`}>{EMAIL}</a>, or on{" "}
+          <a className="link" href={LINKEDIN_URL}>LinkedIn</a>.
         </p>
       </Section>
     </Page>

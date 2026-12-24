@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
+import { loadEnv } from "vite";
 
 const site = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
 if (site && !/^https?:\/\/[^/\s"<>]+$/.test(site)) throw new Error(`SITE_URL must look like https://example.com, got: ${site}`);
@@ -20,8 +21,28 @@ function replaceOnce(text, pattern, value) {
   return text.replace(pattern, () => value);
 }
 
+// What a page may load and where it may send data. In the HTML itself, so that it holds on every
+// host and in the browser tests. The API's address is read the way the app's build reads it.
+const env = loadEnv("production", process.cwd(), "VITE_");
+const api = new URL(env.VITE_API_URL || env.VITE_API_BASE_URL || "http://localhost:8000").origin;
+const policy = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "style-src-attr 'unsafe-inline'", // the widths of the bars drawn into the HTML
+  "img-src 'self' data:",
+  "font-src 'self'",
+  `connect-src 'self' ${api}`,
+  "base-uri 'none'",
+  "form-action 'none'",
+].join("; ");
+
 const template = replaceOnce(
-  readFileSync("dist/index.html", "utf8"),
+  replaceOnce(
+    readFileSync("dist/index.html", "utf8"),
+    '<meta charset="UTF-8" />',
+    `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`,
+  ),
   "</head>",
   `  <link rel="preload" href="/assets/${data[0]}" as="fetch" crossorigin />\n  </head>`,
 );
