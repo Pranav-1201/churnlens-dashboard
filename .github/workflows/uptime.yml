@@ -1,11 +1,9 @@
 name: Uptime
 
-# Asks the website and the scoring service whether they work. Useful by hand after a deployment.
-# Not a prompt alert: GitHub has started this repository's scheduled runs 6 to 19 hours late
-# (docs/LAUNCH.md, row 19). It also stops the schedule after 60 days without a commit.
+# Asks the website and the scoring service whether they work. Start it by hand after a deployment.
+# The alerts come from UptimeRobot (docs/LAUNCH.md, "Monitoring"): GitHub starts this
+# repository's scheduled runs hours late.
 on:
-  schedule:
-    - cron: "7,37 * * * *"
   workflow_dispatch:
     inputs:
       drill:
