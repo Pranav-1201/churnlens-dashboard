@@ -34,7 +34,7 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 | 16 | Time until the first score after sleep, and when awake | 2026-12-24: 47.9 seconds after four hours, then 0.3 to 0.4. The page waits up to 90 seconds and says that the service is waking up. Waking can fail, see "The live API" |
 | 17 | A shared link shows its own answer, and its preview shows the picture | 2026-12-24: `/decide?value=900&cost=40` opens with those numbers; the preview tags and the 1200 x 630 picture are served. Not tried in a messaging app |
 | 18 | The privacy page still describes what is stored, including at the hosts | 2026-12-24: corrected. It names both hosts and the connection reports Cloudflare asks browsers for (`NEL` header); the service's own log holds the proxy's address, not the visitor's |
-| 19 | An uptime monitor asks `/health` and reaches you when it fails. Test it once | **Open.** `.github/workflows/uptime.yml` works when started by hand (drill on 2026-12-24), but GitHub's timer is no alert: in the first four hours it started no run, and all 14 weekly runs of `ci.yml` started 6 to 19 hours late. A monitor outside GitHub is needed |
+| 19 | An uptime monitor asks `/health` and reaches you when it fails. Test it once | 2026-12-25: UptimeRobot, free plan, every 5 minutes, email to the maintainer (see "Monitoring"). Tested with a wrong expected text: the email arrived within 2 minutes. The same evening it reported a real outage of the API |
 | 20 | A rollback was drilled and timed (`docs/ROLLBACK.md`, section 4) | 2026-12-24, API: 51 seconds, no failed health check |
 | 21 | One week later: turn on HSTS | |
 
@@ -54,7 +54,7 @@ Render, free plan (0.1 processor, 512 MB), Singapore, since 2026-12-24: `https:/
 
 So 3 is the visitor's own address. Measure again if the API gets its own domain or another host.
 - Memory use is not shown on the free plan.
-- **Waking up can fail.** On 2026-12-25 the host answered 502 at once, for at least 80 seconds, at 00:03 and 05:46 UTC, and its log shows no start of the service at those times. At 13:31 UTC it refused for at least 40 seconds and then woke. The service was asleep each time. A monitor that asks `/health` every 5 minutes should prevent the sleep, and so the failures; a paid plan does not sleep.
+- **Waking up can fail.** On 2026-12-25 the host answered 502 at once, for at least 80 seconds, at 00:03 and 05:46 UTC, and its log shows no start of the service at those times. At 13:31 UTC it refused for at least 40 seconds and then woke. The service was asleep each time. At 18:29 UTC it refused for about 100 seconds. UptimeRobot now asks `/health` every 5 minutes, which should prevent the sleep, and so the failures; a paid plan does not sleep.
 
 ## The live website
 
@@ -63,6 +63,19 @@ Cloudflare Pages, free plan, since 2026-12-24: `https://churnlens.pages.dev`. Ev
 - Checked: all seven pages answer 200 with their text, an unknown address answers 404, the safety headers are sent, files with a hash in their name are cached for a year.
 - Other branches get a preview address of their own. Scoring does not work there, because the API accepts the main address only.
 - Web Analytics is off. Turning it on would make the privacy page untrue.
+
+## Monitoring
+
+UptimeRobot, in the maintainer's account, two keyword monitors, every 5 minutes. An alert is sent when the text is missing or the address does not answer.
+
+| Address | Text that must be there |
+|---|---|
+| `https://churnlens-api-46di.onrender.com/health` | `"status":"ok"` |
+| `https://churnlens.pages.dev` | `Which customers are worth a retention offer?</h1>` |
+
+- Change the second text in UptimeRobot when the heading of the first page changes.
+- The checks keep the free API awake all month, at most 744 hours. Render includes 750 free hours per workspace, so a second free service there would use them up.
+- `.github/workflows/uptime.yml` also scores a customer. Start it by hand after a deployment. Its timer was removed: GitHub started scheduled runs hours late.
 
 ## Load
 
