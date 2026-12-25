@@ -160,7 +160,7 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 **2026-12-24 (night) — model: `claude-opus-5-6` (Claude Code). Launch checks.**
 - Did: PR #40 (rollback drill, 51 seconds), PR #41 (theme button in the phone's top bar, `uptime.yml`), first score after sleep measured (47.9 seconds), privacy page corrected.
 - Left: a monitor outside GitHub (needs the maintainer's account), error tracking, HSTS from 2026-12-31, a résumé file, then Stage 2.
-- Watch out: GitHub starts this repository's scheduled workflows 6 to 19 hours late, so `uptime.yml` is not an alert.
+- Watch out: GitHub starts this repository's scheduled workflows 6 to 19 hours late, so `uptime.yml` is not an alert. Its late runs still found that Render sometimes refuses to wake the sleeping service (`docs/LAUNCH.md`, "The live API").
 - Watch out: a rollback on Render turns Auto-Deploy off; `docs/ROLLBACK.md` says how to turn it on again.
 
 **2026-12-24 (evening) — model: `claude-opus-5-6` (Claude Code). Everything merged; the API is live.**
