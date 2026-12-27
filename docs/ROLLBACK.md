@@ -1,6 +1,6 @@
 # Rollback — the way back out
 
-Last known-good: `main` at `096e1cd1` (merge of PR #39, live on both hosts on 2026-12-24). The rollback of the API was drilled on 2026-12-24: 51 seconds (section 4). The website's was not.
+Last known-good: `main` at `db56aec9` (merge of PR #45, live on both hosts on 2026-12-27). The rollback of the API was drilled on 2026-12-24: 51 seconds. The website's was drilled on 2026-12-27: 7 seconds (section 4).
 
 ## 1. Undo a merged PR (code)
 ```
@@ -24,7 +24,7 @@ Tag every image with the git SHA (`GIT_SHA` build arg) and keep the previous tag
 
 **API (Render):** service `churnlens-api`, Events, "Rollback" beside the deployment to return to, then "Rollback to this deploy". This turns Auto-Deploy **off**. After the repair is merged, set Settings, Auto-Deploy back to "On Commit", or later merges will not reach the API.
 
-**Website (Cloudflare Pages):** project `churnlens`, Deployments, the menu of an earlier production deployment, "Rollback to this deployment".
+**Website (Cloudflare Pages):** project `churnlens`, Deployments, the menu of an earlier production deployment, "Rollback to this deployment". Automatic deployments stay on, so the next merge replaces the old version. Until the repair is merged, merge nothing else.
 
 If a change touched both the model and the results file, roll back both hosts, so that they describe the same model.
 
@@ -34,6 +34,7 @@ If a change touched both the model and the results file, roll back both hosts, s
 Drill log:
 
 - 2026-12-24, API on Render, from `096e1cd` to `aa87b2f` (same API code, so no visitor could notice). 51 seconds from the click until `/health` reported the old commit; no health check failed in between; `/predict` with `{}` returned 0.5547. Surprise: the rollback turned Auto-Deploy off; it was turned on again.
+- 2026-12-27, website on Cloudflare Pages, from `db56aec` to `df8b607` (same pages, older build tools) and back. 7 seconds from the click until the old version was served. One request per second during the drill, 47 in all: every one answered 200. Surprise: unlike Render, automatic deployments stayed on.
 
 ## 5. After any rollback
 Add a `docs/DECISIONS.md` entry (what failed, what was reverted, evidence) and a trace file under `docs/traces/`.

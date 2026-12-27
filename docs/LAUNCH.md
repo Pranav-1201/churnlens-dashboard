@@ -35,8 +35,8 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 | 17 | A shared link shows its own answer, and its preview shows the picture | 2026-12-24: `/decide?value=900&cost=40` opens with those numbers; the preview tags and the 1200 x 630 picture are served. Not tried in a messaging app |
 | 18 | The privacy page still describes what is stored, including at the hosts | 2026-12-24: corrected. It names both hosts and the connection reports Cloudflare asks browsers for (`NEL` header); the service's own log holds the proxy's address, not the visitor's |
 | 19 | An uptime monitor asks `/health` and reaches you when it fails. Test it once | 2026-12-25: UptimeRobot, free plan, every 5 minutes, email to the maintainer (see "Monitoring"). Tested with a wrong expected text: the email arrived within 2 minutes. The same evening it reported a real outage of the API |
-| 20 | A rollback was drilled and timed (`docs/ROLLBACK.md`, section 4) | 2026-12-24, API: 51 seconds, no failed health check |
-| 21 | One week later: turn on HSTS | |
+| 20 | A rollback was drilled and timed (`docs/ROLLBACK.md`, section 4) | 2026-12-24, API: 51 seconds, no failed health check. 2026-12-27, website: 7 seconds, no failed request |
+| 21 | One week later: turn on HSTS | Open, from 2026-12-31 |
 
 ## The live API
 
