@@ -126,3 +126,9 @@ What it allows: the site's own scripts, styles, pictures and fonts, and connecti
 Limit: a `meta` policy cannot forbid framing, so `X-Frame-Options: DENY` stays a header (`Caddyfile`, and `public/_headers` for Cloudflare Pages).
 Consequence: the scoring service's address is fixed when the site is built, as it already was for the script.
 Rollback: revert the pull request's merge.
+
+**DEC-027 — Vite 8 without a React plugin, Vitest 5, jsdom 31, Node 22 in CI** (2026-12-27, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+Why: all 7 open npm advisories (3 critical, 2 high) were in the old build and test tools, and Vitest 5 needs Node 22. `npm audit` now reports none. No package that reaches a visitor changed.
+React plugin: Vite 8 compiles React files itself. The current SWC plugin needs a native file that Windows Application Control blocks on the development machine, so the plugin was removed. Cost: in `npm run dev` a change reloads the page instead of swapping the component in place. `@vitejs/plugin-react` would bring that back, as a new development package.
+Old phones: Vite 8 builds for iOS 16.4 and later by default. `build.target` keeps the list Vite 5 used.
+Rollback: revert the pull request's merge, then `npm ci`.
