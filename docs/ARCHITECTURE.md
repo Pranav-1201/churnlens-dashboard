@@ -7,7 +7,7 @@ Last verified against the code: 2026-12-24 (branch `phase-5/redesign`). If you c
 ```
 Browser (React SPA, Vite build)            FastAPI backend (one process)             Files on disk
 -------------------------------            -----------------------------             -------------
-src/pages/*  (six pages, lazy-loaded) -->  backend/main.py  (HTTP surface)           models/churn_model.pkl   (deployed artifact)
+src/pages/*  (pages, lazy-loaded)   -->  backend/main.py  (HTTP surface)           models/churn_model.pkl   (deployed artifact)
 src/services/{api,score}.ts (fetch)        backend/churn_intel/  (domain package)     models/last_run.json     (warm start; gitignored)
 src/stores/pipelineStore.ts (zustand)                                                 data/telco_churn.csv     (demo dataset)
 src/hooks/useScenario.ts (address)                                                    backend/config.yaml      (costs, splits, paths)
@@ -42,7 +42,7 @@ Other backend scripts: `train.py` (produces the artifact), `seed_demo_run.py` (w
 
 ## Frontend
 
-Six pages (DEC-024): `Home`, `Decide`, `Customer`, `Evidence`, `Method` ("Data and method") and `About`, inside `src/layouts/Shell.tsx`. `Privacy` is linked from the footer. `Run` exists only in builds that are not read-only.
+Seven pages (DEC-024, DEC-030): `Home`, `Decide`, `YourData` (trains in the visitor's browser, `src/lib/ownData.ts` and `public/own-data-worker.js`), `Customer`, `Evidence`, `Method` ("Data and method") and `About`, inside `src/layouts/Shell.tsx`. `Privacy` is linked from the footer. `Run` exists only in builds that are not read-only.
 
 The build writes each public page as HTML (`src/entry-server.tsx`, `scripts/prerender.mjs`, DEC-025); `src/main.tsx` takes over once the results are loaded. A new public page goes into `LAZY_PAGES` in `src/lib/pages.ts`.
 

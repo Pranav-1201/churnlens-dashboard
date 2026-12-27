@@ -18,7 +18,7 @@ import { loadResults, stubLayout } from "./results";
 const exportToCSV = vi.hoisted(() => vi.fn());
 vi.mock("@/services/exportUtils", () => ({ exportToCSV }));
 
-const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about", "/privacy", "/your-data"];
+const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about", "/privacy", "/your-data"]; // also in e2e/production.spec.ts
 
 let address = "";
 function Address() {

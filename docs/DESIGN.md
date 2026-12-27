@@ -32,6 +32,9 @@ Usable from 320 px. The menu folds behind a button below 1024 px; the theme butt
 | Scoring service asleep | After four seconds: that it is waking and can take about a minute |
 | Scoring service unreachable | That it could not be reached, a retry button, and the recorded customers, which need no service |
 | Input not usable | What is wrong, under that input; the last answer is withdrawn, not kept |
+| "Your data" on an iPhone or iPad | That it needs a computer, before anything is downloaded |
+| "Your data" at work | What is being done now, and a "Stop" button |
+| "Your data", a choice changed | The result of the old choices is withdrawn; new amounts are worked out at once |
 
 ## Addresses
 

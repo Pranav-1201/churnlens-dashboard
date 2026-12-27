@@ -130,10 +130,14 @@ test("a visitor goes from a file to a decision on a small screen, with the keybo
     await page.screenshot({ path: `test-results/pages/your-data-${when.replace(/ /g, "-")}-320.png`, fullPage: true });
   };
   await page.setViewportSize({ width: 320, height: 800 });
+  const requests: { url: string; method: string }[] = [];
+  page.on("request", (r) => requests.push({ url: r.url(), method: r.method() }));
   await page.goto("/your-data");
   // The gym file with a column that is filled in only for those who left, and a long name.
   const [head, ...rows] = gym.csv.split("\n");
   const withDate = [`${head};opzegdatum_van_het_lidmaatschap_volgens_de_administratie`, ...rows.map((r, i) => `${r};${r.endsWith("gestopt") ? `2026-0${(i % 9) + 1}` : ""}`)];
+  // Off until the app has taken over the HTML. A visitor cannot use it before; setInputFiles could.
+  await expect(page.getByLabel("A CSV file of past customers")).toBeEnabled();
   await page.getByLabel("A CSV file of past customers").setInputFiles({ name: "leden.csv", mimeType: "text/csv", buffer: Buffer.from(withDate.join("\n")) });
   await expect(page.getByText("leden.csv: 1,200 rows and 6 columns.")).toBeVisible({ timeout: 90_000 });
   await expect(page.getByLabel("Column that says who left")).toHaveValue("Status");
@@ -158,5 +162,27 @@ test("a visitor goes from a file to a decision on a small screen, with the keybo
   const { decision } = inPython(gym);
   await expect(page.getByText(`Contact ${decision.contacted} of 944 customers.`)).toBeVisible({ timeout: 60_000 });
   await serious("done");
+
+  // A table opened on a small screen scrolls inside itself, with its numbers in one piece.
+  await page.getByText("Show the numbers").first().click();
+  await serious("numbers");
+  const cell = page.getByRole("region", { name: "Expected profit at every possible line" }).getByRole("cell").nth(3);
+  expect((await cell.boundingBox())!.height).toBeLessThan(45);
+
+  // Nothing on the page, the footer included, speaks of the sample data.
+  expect(await page.locator("body").innerText()).not.toMatch(/telecom|IBM|\$|Copy link|NaN|undefined/i);
+
+  // Printed: the answer and what it rests on, without the form.
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByLabel("Value of a kept customer")).toBeHidden();
+  await expect(page.getByRole("definition").filter({ hasText: "leden.csv" })).toBeVisible();
+  await page.emulateMedia({ media: null });
+
+  // The file, the choices and the amounts went nowhere: not into a request, the address or storage.
+  expect(requests.some((r) => r.url.endsWith("/pyodide.asm.wasm"))).toBe(true);
+  expect(requests.filter((r) => r.method !== "GET" || /[?]|leden|gestopt|opzeg/i.test(r.url))).toEqual([]);
+  expect(requests.filter((r) => !/^(http:\/\/localhost:4173\/|data:|blob:)/.test(r.url))).toEqual([]);
+  expect(page.url()).toBe("http://localhost:4173/your-data");
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).toBe("[{},{}]");
   expect(problems).toEqual([]);
 });

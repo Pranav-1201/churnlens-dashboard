@@ -1,17 +1,17 @@
 import { useState } from "react";
 
 import { Answer, RangeNote } from "@/components/Answer";
-import { DataTable, Figure } from "@/components/Figure";
+import { Figure } from "@/components/Figure";
 import { Page, Section } from "@/components/Page";
 import { ProfitChart } from "@/components/ProfitChart";
 import { RiskStrip } from "@/components/RiskStrip";
 import { ScenarioInput } from "@/components/ScenarioInputs";
+import { Sweep } from "@/components/Sweep";
 import { WithResults } from "@/components/WithResults";
 import { useScenario, type Scenario } from "@/hooks/useScenario";
-import { saveRateSweep } from "@/lib/decision";
 import { count, money, percent } from "@/lib/format";
-import { SCENARIO_KEYS, type Outcome } from "@/lib/scenario";
-import type { PipelineResults, ValidationOof } from "@/services/api";
+import { SCENARIO_KEYS } from "@/lib/scenario";
+import type { PipelineResults } from "@/services/api";
 
 function Actions({ scenario }: { scenario: Scenario }) {
   const [note, setNote] = useState("");
@@ -34,29 +34,6 @@ function Actions({ scenario }: { scenario: Scenario }) {
       </div>
       <p role="status" className="mt-2 text-sm text-muted-foreground">{note}</p>
     </div>
-  );
-}
-
-/** What the answer would be if more or fewer offers worked: the input nobody has measured. */
-function Sweep({ oof, outcome }: { oof: ValidationOof; outcome: Outcome }) {
-  const { value, offerCost } = outcome.economics;
-  return (
-    <Section
-      title="What if fewer offers work?"
-      lead="The success rate is a guess until you have run a campaign. This is the best decision at each rate, without a contact limit."
-    >
-      <DataTable
-        caption="Decision at each success rate"
-        columns={["Offers that work", "Contact from", "Customers contacted", "Expected profit", "Contacting everybody"]}
-        rows={saveRateSweep(oof, value, offerCost).map((s) => [
-          percent(s.save_rate, 0),
-          s.contacted ? percent(s.threshold, 0) : "Nobody",
-          `${count(s.contacted)} (${percent(s.contacted_share)})`,
-          money(s.profit),
-          money(s.contact_everybody),
-        ])}
-      />
-    </Section>
   );
 }
 
@@ -100,7 +77,11 @@ function Tool({ results }: { results: PipelineResults }) {
               <ProfitChart outcome={outcome} />
             </Figure>
           </Section>
-          <Sweep oof={oof} outcome={outcome} />
+          <Sweep
+            oof={oof}
+            outcome={outcome}
+            lead="The success rate is a guess until you have run a campaign. This is the best decision at each rate, without a contact limit."
+          />
         </>
       )}
     </>

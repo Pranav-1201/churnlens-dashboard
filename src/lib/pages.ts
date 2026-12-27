@@ -18,6 +18,7 @@ export function lazyPage(load: Load): LazyPage {
 /** The public addresses besides the start page. Each is also written as HTML at build time. */
 export const LAZY_PAGES: Record<string, LazyPage> = {
   "/decide": lazyPage(() => import("../pages/Decide")),
+  "/your-data": lazyPage(() => import("../pages/YourData")),
   "/customer": lazyPage(() => import("../pages/Customer")),
   "/evidence": lazyPage(() => import("../pages/Evidence")),
   "/method": lazyPage(() => import("../pages/Method")),

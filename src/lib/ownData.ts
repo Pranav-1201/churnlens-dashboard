@@ -1,6 +1,7 @@
 /**
  * The page's side of public/own-data-worker.js, which trains on a visitor's own file inside
- * their browser (docs/STAGE2_PLAN.md). The file is handed to the worker and to nothing else.
+ * their browser (docs/STAGE2_PLAN.md). The page hands the file over unread:
+ * the worker reads it, and the worker can connect to this site only.
  */
 export type Column = {
   name: string;
@@ -22,11 +23,16 @@ export type Report = {
   counted_as_stayed: string[];
   suspicious: { name: string; auc: number }[];
 };
+export type ReliabilityBin = { n: number; predicted: number; observed: number; gap: number };
 export type OwnResult = {
   model: string;
-  threshold: number;
-  break_even: number | null;
-  decision: { contacted: number; tp: number; fp: number; profit: number; contact_everybody: number; interval: [number, number] };
+  models: { name: string; log_loss_mean: number }[];
+  /** For the amounts of the training only. The page works out every other figure from `validation`. */
+  decision: { interval: [number, number] };
+  reliability: { bins: ReliabilityBin[]; max_gap: number };
+  held_out: { customers: number; roc_auc: number; max_gap: number };
+  /** Null for a decision tree. */
+  drivers: { column: string; effect: number }[] | null;
   validation: { y_true: number[]; probs: number[] };
 };
 
@@ -118,22 +124,20 @@ export class OwnDataFile {
       else question?.reject("refused" in data ? new Refused(data.refused) : new Error(data.failed));
     };
     this.onStep("Reading the file");
-    const content = await this.file.arrayBuffer();
-    if (this.worker !== worker) throw new Cancelled("Stopped");
     try {
-      return await this.send<FileInfo>({ task: "read", content }, [content]);
+      return await this.send<FileInfo>({ task: "read", content: this.file });
     } catch (e) {
       if (this.worker === worker) this.stop(e as Error);
       throw e;
     }
   }
 
-  private send<T>(message: object, transfer: Transferable[] = []): Promise<T> {
+  private send<T>(message: object): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       if (!this.worker) return reject(new Cancelled("Stopped"));
       const id = ++this.last;
       this.waiting.set(id, { resolve, reject });
-      this.worker.postMessage({ ...message, id }, transfer);
+      this.worker.postMessage({ ...message, id });
     });
   }
 

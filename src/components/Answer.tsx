@@ -2,7 +2,7 @@ import { count, money, percent } from "@/lib/format";
 import type { Outcome } from "@/lib/scenario";
 
 /** The decision in words: who to contact, what it earns and how sure that is. */
-export function Answer({ outcome }: { outcome: Outcome }) {
+export function Answer({ outcome, format = money }: { outcome: Outcome; format?: (amount: number) => string }) {
   const { point, customers, churners, range, everybody, limited, breakEven, economics } = outcome;
   if (!point) {
     return (
@@ -12,7 +12,7 @@ export function Answer({ outcome }: { outcome: Outcome }) {
           {limited
             ? "The contact limit is too small for any group of customers to be reached."
             : breakEven === Infinity
-              ? `An offer costs ${money(economics.offerCost)} and is expected to bring back at most ${money(economics.saveRate * economics.value)}, so it loses money on every customer.`
+              ? `An offer costs ${format(economics.offerCost)} and is expected to bring back at most ${format(economics.saveRate * economics.value)}, so it loses money on every customer.`
               : "No customer's churn probability is high enough for an offer to pay for itself."}
         </p>
       </div>
@@ -24,9 +24,9 @@ export function Answer({ outcome }: { outcome: Outcome }) {
         Contact {count(point.contacted)} of {count(customers)} customers.
       </p>
       <p className="mt-3 max-w-prose text-lg">
-        Expected profit <strong className="tabular-nums">{money(point.profit)}</strong>
-        {range && <>, likely between <span className="tabular-nums">{money(range[0])}</span> and <span className="tabular-nums">{money(range[1])}</span></>}.
-        {" "}Contacting everybody would {everybody < 0 ? "lose" : "earn"} <span className="tabular-nums">{money(Math.abs(everybody))}</span>.
+        Expected profit <strong className="tabular-nums">{format(point.profit)}</strong>
+        {range && <>, likely between <span className="tabular-nums">{format(range[0])}</span> and <span className="tabular-nums">{format(range[1])}</span></>}.
+        {" "}Contacting everybody would {everybody < 0 ? "lose" : "earn"} <span className="tabular-nums">{format(Math.abs(everybody))}</span>.
       </p>
       <p className="mt-3 max-w-prose text-muted-foreground">
         That is {percent(point.contacted_share)} of customers, and it reaches {count(point.tp)} of the {count(churners)} who

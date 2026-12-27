@@ -10,6 +10,7 @@ import { useTheme } from "@/lib/theme";
 const DESTINATIONS = [
   ["/", "Home"],
   ["/decide", "Decide"],
+  ["/your-data", "Your data"],
   ["/customer", "Customer"],
   ["/evidence", "Evidence"],
   ["/method", "Data and method"],

@@ -157,6 +157,12 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 
 ## 9. Session log (5-line handoff per session; newest first)
 
+**2026-12-27 (late night) — model: `claude-opus-5-6` (Claude Code). "Your data" is public (Stage 2, PR 3).**
+- Did: the result section (`src/components/OwnResult.tsx`), the menu entry, the privacy text, printing. New amounts need no new training. The worker reads the file, not the page. `UnitChart` and `Sweep` are now shared components. Decisions in DEC-030.
+- Left: PR 4 (contact list), an iPhone test, a résumé file.
+- Watch out: Node has a `navigator` but no `Worker`, so `deviceProblem` must not run at build time; the prerender step fails on its "too old" sentence.
+- Watch out: `Answer`, `ProfitChart` and `Sweep` print dollars unless they are given `format={plainAmount}`.
+
 **2026-12-27 (night) — model: `claude-opus-5-6` (Claude Code). Phone check passed; choosing a file (Stage 2, PR 2).**
 - Did: the maintainer's Android phone trained three times in 23, 16 and 16.5 seconds (`docs/STAGE2_PLAN.md`). Built `/your-data`: file, who left, columns, amounts, warnings, stop, and a one-sentence result. `src/lib/ownData.ts` talks to the worker.
 - Not in the menu, not prerendered and not in the sitemap: on the live host the address answers with status 404 and still opens the page. PR 3 moves it to `LAZY_PAGES`.
