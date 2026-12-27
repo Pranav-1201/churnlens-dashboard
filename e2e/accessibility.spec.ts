@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 // Roadmap Phase 5: an automated accessibility check with zero serious violations. It finds only
 // what a program can see; the keyboard and small-screen tests are in production.spec.ts.
 
-const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about", "/privacy", "/nowhere"];
+const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about", "/privacy", "/your-data", "/nowhere"];
 
 /** The serious and critical findings of axe, one line for each element. */
 async function serious(page: Page): Promise<string[]> {

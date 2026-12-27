@@ -18,7 +18,7 @@ import { loadResults, stubLayout } from "./results";
 const exportToCSV = vi.hoisted(() => vi.fn());
 vi.mock("@/services/exportUtils", () => ({ exportToCSV }));
 
-const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about", "/privacy"];
+const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about", "/privacy", "/your-data"];
 
 let address = "";
 function Address() {
@@ -47,6 +47,7 @@ const results = markedResults();
 beforeEach(() => {
   stubLayout();
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("API asleep")));
+  vi.stubGlobal("Worker", class { constructor() { throw new Error("no page may start a worker by itself"); } });
   usePipelineStore.setState({ phase: "complete", results, resultsSource: "snapshot", snapshotError: null });
 });
 

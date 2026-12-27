@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 // Stage 2 (docs/STAGE2_PLAN.md, PR 1): the engine in the browser gives the answers of normal
@@ -114,4 +115,48 @@ test("a file that cannot be used is refused with the reason, and the next one wo
   expect(await ask({ task: "read", csv: gym.csv })).toHaveProperty("answer.rows", 1200);
   expect((await ask({ task: "values", target: "Status" })).answer).toHaveLength(2);
   expect((await ask({ task: "check", target: "Status", left: "gestopt", columns: [] })).refused).toContain("at least one column");
+});
+
+test("a visitor goes from a file to a decision on a small screen, with the keyboard", async ({ page }) => {
+  test.setTimeout(150_000);
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
+  const serious = async (when: string) => {
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    const found = violations.filter((v) => ["serious", "critical"].includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes[0].target}`);
+    expect(found, when).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `width ${when}`).toBeLessThanOrEqual(320);
+    await page.screenshot({ path: `test-results/pages/your-data-${when.replace(/ /g, "-")}-320.png`, fullPage: true });
+  };
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/your-data");
+  // The gym file with a column that is filled in only for those who left, and a long name.
+  const [head, ...rows] = gym.csv.split("\n");
+  const withDate = [`${head};opzegdatum_van_het_lidmaatschap_volgens_de_administratie`, ...rows.map((r, i) => `${r};${r.endsWith("gestopt") ? `2026-0${(i % 9) + 1}` : ""}`)];
+  await page.getByLabel("A CSV file of past customers").setInputFiles({ name: "leden.csv", mimeType: "text/csv", buffer: Buffer.from(withDate.join("\n")) });
+  await expect(page.getByText("leden.csv: 1,200 rows and 6 columns.")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByLabel("Column that says who left")).toHaveValue("Status");
+  await expect(page.getByRole("checkbox", { name: "Lidnr" })).not.toBeChecked();
+  await page.getByLabel("Value that means").selectOption("gestopt");
+  await expect(page.getByText("20 rows have no value there")).toBeVisible();
+  await serious("chosen");
+
+  // From here with the keyboard alone.
+  await page.getByLabel("Value of a kept customer").focus();
+  for (const [i, amount] of ["200", "10", "30"].entries()) {
+    await page.keyboard.type(amount);
+    if (i < 2) await page.keyboard.press("Tab");
+  }
+  await page.keyboard.press("Enter");
+  const warning = page.getByRole("group", { name: "Before training" });
+  await expect(warning).toBeFocused();
+  await expect(warning).toContainText("opzegdatum_van_het_lidmaatschap");
+  await serious("warned");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  const { decision } = inPython(gym);
+  await expect(page.getByText(`Contact ${decision.contacted} of 944 customers.`)).toBeVisible({ timeout: 60_000 });
+  await serious("done");
+  expect(problems).toEqual([]);
 });

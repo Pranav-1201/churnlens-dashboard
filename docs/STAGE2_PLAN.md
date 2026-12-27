@@ -1,12 +1,12 @@
 # Stage 2 plan: bring your own data
 
-Status: **approved by the maintainer on 2026-12-27**, with all four decisions as recommended (DEC-028). PR 0, the phone check, waits for the maintainer's phone. PR 1, the engine, is built; no page uses it yet. (Model: `claude-opus-5-6`.)
+Status: **approved by the maintainer on 2026-12-27**, with all four decisions as recommended (DEC-028). PR 0, the phone check, passed. PR 1, the engine, is merged. PR 2, choosing a file, is built at `/your-data`, not in the menu yet. (Model: `claude-opus-5-6`.)
 
 ## What a visitor gets
 
 A new page, "Your data". The visitor chooses a CSV of past customers, says which column shows who left, and enters what a customer is worth and what an offer costs. The browser trains the model and shows who would have been worth an offer, the expected profit with its range, and how far the probabilities can be trusted. The file never leaves the computer.
 
-The trial (`docs/spikes/2026-12-browser-training.md`) showed that the project's Python code runs in a browser and gives the recorded results. It costs a 32 MB download, once. It has not been tried on a phone.
+The trial (`docs/spikes/2026-12-browser-training.md`) showed that the project's Python code runs in a browser and gives the recorded results. It costs a 32 MB download, once. On the maintainer's Android phone it takes 16 to 23 seconds.
 
 ## How it works
 
@@ -52,7 +52,15 @@ Total: 4 to 5 sessions. The roadmap said 3 to 4; the contact list and the phone 
 
 **If the phone check fails:** the page works on computers, and a phone gets a sentence saying so before anything is downloaded. The rest of the plan stays.
 
-The page is on the branch `phone`, which is not merged, so nothing of it reaches the live site. It says nothing about files larger than the telecom file (7,043 rows, 1 MB); PR 1 measures the limits.
+**Result, 2026-12-27: passed.** Chrome 159 on Android (10 processors, 8 GB or more), over 5G instead of Wi-Fi, 196 MB of Python memory, the recorded figures each time.
+
+| Run | Seconds | Files |
+|---|---|---|
+| 1 | 23.0 | 33 MB downloaded |
+| 2 | 16.0 | kept from before |
+| 3 | 16.5 | kept from before |
+
+It is one fast phone and a file of 1 MB. An older phone or a larger file was not tried. The test page was on a branch of its own that is deleted; nothing of it reached the live site.
 
 The check counts only for the kind of phone it was done on. There are older reports of Pyodide failing in Safari and of iPhones closing pages that use much memory. Until an iPhone has passed, iPhones get the same sentence.
 
@@ -77,9 +85,9 @@ So 500 customers are enough for the decision, on this one file. The single held-
 | 5 MB | 35,215 | 2.5 s | 13 s | 282 MB |
 | 19 MB | 140,860 | 9 s | 65 s | 406 MB |
 
-20 MB works on a computer. Phones need a lower limit, from the phone check.
+20 MB works on a computer. Phones may use up to 5 MB: that needs 282 MB of memory where the phone check needed 196, a cautious step that no phone has shown yet.
 
-**Repeated customers.** In the repeated files the decision tree won with a flattering score, because copies of the same customer were in both the training and the check. The engine counts identical rows (`repeated`); PR 2 has to warn about them, and about a file with one row per customer per month, which is not detected.
+**Repeated customers.** In the repeated files the decision tree won with a flattering score, because copies of the same customer were in both the training and the check. The engine counts identical rows (`repeated`); The page warns about them before training, and asks for one row per customer. A file with one row per customer per month is not detected.
 
 ## Limits the page must state
 

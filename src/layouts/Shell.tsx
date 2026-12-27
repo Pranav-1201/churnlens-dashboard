@@ -127,7 +127,11 @@ export default function Shell() {
 
       <footer className="border-t print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-x-8 gap-y-2 px-4 py-6 text-sm text-muted-foreground sm:px-6">
-          <p>Worked out on IBM's public sample of telecom customers, not on live data.</p>
+          <p>
+            {pathname === "/your-data"
+              ? "Worked out in your browser, on the file you choose."
+              : "Worked out on IBM's public sample of telecom customers, not on live data."}
+          </p>
           <p className="flex gap-6">
             {!READ_ONLY && <Link className="link" to="/run">Run the pipeline</Link>}
             <Link className="link" to="/privacy">Privacy</Link>
