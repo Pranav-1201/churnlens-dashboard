@@ -61,8 +61,8 @@ function ColumnChoice({ column, checked, onChange }: { column: Column; checked: 
     <li className="flex gap-3 border-b py-3">
       <input id={id} type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-primary" checked={checked} onChange={onChange} aria-describedby={`${id}-about`} />
       <div className="min-w-0">
-        <label htmlFor={id} className="font-medium [overflow-wrap:anywhere]">{name}</label>
-        <p id={`${id}-about`} className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+        <label htmlFor={id} className="font-medium">{name}</label>
+        <p id={`${id}-about`} className="text-sm text-muted-foreground">
           {leave_out && <strong className="font-medium text-foreground">{REASONS[leave_out]} </strong>}
           {kind === "number" ? "Numbers" : `${count(distinct)} different ${distinct === 1 ? "text" : "texts"}`}
           {examples.length > 0 && `, such as ${examples.map((e) => (e.length > 30 ? `${e.slice(0, 30)}…` : e)).join("; ")}`}
@@ -373,7 +373,10 @@ export default function YourData() {
       title="Your data"
       lead="Choose a file of your past customers. Your browser trains a model on it and works out who would have been worth an offer."
     >
-      {device ? <p role="alert" className="max-w-prose border-l-4 border-risk pl-4">{device}</p> : <Tool />}
+      {device ? <p role="alert" className="max-w-prose border-l-4 border-risk pl-4">{device}</p> : (
+        // Names from the visitor's file can be long and without a space.
+        <div className="[overflow-wrap:anywhere]"><Tool /></div>
+      )}
     </Page>
   );
 }
