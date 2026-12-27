@@ -36,7 +36,7 @@ For the first public deployment (roadmap Phases 3 and 7). Work from top to botto
 | 18 | The privacy page still describes what is stored, including at the hosts | 2026-12-24: corrected. It names both hosts and the connection reports Cloudflare asks browsers for (`NEL` header); the service's own log holds the proxy's address, not the visitor's |
 | 19 | An uptime monitor asks `/health` and reaches you when it fails. Test it once | 2026-12-25: UptimeRobot, free plan, every 5 minutes, email to the maintainer (see "Monitoring"). Tested with a wrong expected text: the email arrived within 2 minutes. The same evening it reported a real outage of the API |
 | 20 | A rollback was drilled and timed (`docs/ROLLBACK.md`, section 4) | 2026-12-24, API: 51 seconds, no failed health check. 2026-12-27, website: 7 seconds, no failed request |
-| 21 | One week later: turn on HSTS | Open, from 2026-12-31 |
+| 21 | One week later: turn on HSTS | 2026-12-27: nothing to do. Browsers already use HTTPS only for every `.dev` address (hstspreload.org lists `dev` as preloaded), and the site calls the API by a fixed `https://` address. Needed again only with another domain |
 
 ## The live API
 

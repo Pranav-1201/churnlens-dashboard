@@ -159,7 +159,7 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 
 **2026-12-27 — model: `claude-opus-5-6` (Claude Code). Build tools, website rollback drill, Stage 2 plan.**
 - Did: PR #45 (Vite 8, Vitest 5, jsdom 31, Node 22 in CI; npm advisories 7 to 0; DEC-027), website rollback drill (7 seconds), local `venv` brought up to `requirements*.txt` (197 tests pass), Dependabot #13 closed, `docs/STAGE2_PLAN.md` written.
-- Left: the maintainer's answers to the four decisions in `docs/STAGE2_PLAN.md`, HSTS from 2026-12-31, a résumé file, phone alerts, error tracking.
+- Left: the maintainer's answers to the four decisions in `docs/STAGE2_PLAN.md`, a résumé file, phone alerts, error tracking.
 - Watch out: Cloudflare still builds with `NODE_VERSION=20`. Vite 8 works there, but Node 20 no longer gets fixes; changing it to 22 is a setting in the maintainer's account.
 - Watch out: the current SWC plugin for React does not load on the development machine (Windows Application Control). Do not add it back.
 - The `audit` check stays red for two Python packages without a listed fix: lightgbm 4.6.0 and pillow 13.0.0.

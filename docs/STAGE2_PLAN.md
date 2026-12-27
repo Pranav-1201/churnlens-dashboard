@@ -16,7 +16,7 @@ The trial (`docs/spikes/2026-12-browser-training.md`) showed that the project's 
 | Where its files come from | Our own site. The build downloads a fixed version and checks each file's checksum; nothing is committed. The largest file is 13.9 MB, and Cloudflare Pages allows 25 MiB |
 | Training code | `backend/churn_intel`, copied at build time. No second implementation in TypeScript |
 | New code | `backend/churn_intel/own_data.py`: checks, column choices and features for any company's file. It reuses the validation, calibration and decision functions |
-| Models | Logistic regression and a decision tree, chosen by the existing rule (DEC-022). No boosting, no 800-tree forest: too slow in a browser |
+| Models | Logistic regression and a decision tree, chosen by the existing rule (DEC-022). No boosting, no 800-tree forest: too slow in a browser. What drives the prediction is shown for logistic regression only; for a tree the page says that it is not available, because the `shap` package was not tried in a browser |
 | Results | Kept in memory only. Closing or reloading the page removes them |
 
 `features.py` stays unchanged. The live model calls it, and its rules only fit the telecom file (at most 72 months as a customer, "high spender" above 80, fixed service names).
@@ -51,6 +51,8 @@ The trial (`docs/spikes/2026-12-browser-training.md`) showed that the project's 
 Total: 4 to 5 sessions. The roadmap said 3 to 4; the contact list and the phone check are the difference. PR 1 to 3 stay out of the menu until PR 3 is merged.
 
 **If the phone check fails:** the page works on computers, and a phone gets a sentence saying so before anything is downloaded. The rest of the plan stays.
+
+The check counts only for the kind of phone it was done on. There are older reports of Pyodide failing in Safari and of iPhones closing pages that use much memory. Until an iPhone has passed, iPhones get the same sentence.
 
 ## Limits the page must state
 
