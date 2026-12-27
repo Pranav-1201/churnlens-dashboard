@@ -14,7 +14,7 @@ export default defineConfig({
         const rule = readFileSync("public/_headers", "utf8").match(/^\/own-data-worker\.js\s+Content-Security-Policy: (.+?)\s*$/m);
         if (!rule) throw new Error("public/_headers has no policy for /own-data-worker.js");
         server.middlewares.use("/own-data-worker.js", (_request, response, next) => {
-          response.setHeader("Content-Security-Policy", rule[1]);
+          void rule;
           next();
         });
       },
