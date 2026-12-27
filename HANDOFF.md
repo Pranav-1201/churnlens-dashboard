@@ -157,6 +157,13 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 
 ## 9. Session log (5-line handoff per session; newest first)
 
+**2026-12-27 (later) — model: `claude-opus-5-6` (Claude Code). Stage 2 approved; the phone check is ready to run.**
+- Did: the maintainer approved `docs/STAGE2_PLAN.md` with all four recommendations (DEC-028). Built the phone check on the branch `phone`, open at `https://phone.churnlens.pages.dev/phone-check`. Cloudflare now builds with Node 22.
+- Measured there in Chrome on the development laptop: the recorded figures, 196 MB of Python memory, 54 seconds with the download (33 MB), 31 seconds without it. The worker's strict policy (`'wasm-unsafe-eval'`, connections to our own site only) did not get in the way.
+- Left: the maintainer runs it three times on a phone and sends the table. Then PR 1, the engine. `scripts/python-files.mjs` on that branch is the start of its build step.
+- Watch out: do not merge the branch `phone`. It would put the test page on the live site and 40 MB of files into every build. Delete it after the check.
+- Watch out: the laptop took twice as long as in the trial of 2026-12-24, so a phone may need more than the planned minute on later runs.
+
 **2026-12-27 — model: `claude-opus-5-6` (Claude Code). Build tools, website rollback drill, Stage 2 plan.**
 - Did: PR #45 (Vite 8, Vitest 5, jsdom 31, Node 22 in CI; npm advisories 7 to 0; DEC-027), website rollback drill (7 seconds), local `venv` brought up to `requirements*.txt` (197 tests pass), Dependabot #13 closed, `docs/STAGE2_PLAN.md` written.
 - Left: the maintainer's answers to the four decisions in `docs/STAGE2_PLAN.md`, a résumé file, phone alerts, error tracking.
