@@ -166,8 +166,8 @@ test("a visitor goes from a file to a decision on a small screen, with the keybo
   // A table opened on a small screen scrolls inside itself, with its numbers in one piece.
   await page.getByText("Show the numbers").first().click();
   await serious("numbers");
-  const cell = page.getByRole("region", { name: "Decision at each success rate" }).getByRole("cell").nth(3);
-  expect((await cell.boundingBox())!.height).toBeLessThan(50);
+  const cell = page.getByRole("region", { name: "Expected profit at every possible line" }).getByRole("cell").nth(3);
+  expect((await cell.boundingBox())!.height).toBeLessThan(45);
 
   // Nothing on the page, the footer included, speaks of the sample data.
   expect(await page.locator("body").innerText()).not.toMatch(/telecom|IBM|\$|Copy link|NaN|undefined/i);
