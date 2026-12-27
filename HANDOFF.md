@@ -157,6 +157,12 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 
 ## 9. Session log (5-line handoff per session; newest first)
 
+**2026-12-27 (night) — model: `claude-opus-5-6` (Claude Code). Phone check passed; choosing a file (Stage 2, PR 2).**
+- Did: the maintainer's Android phone trained three times in 23, 16 and 16.5 seconds (`docs/STAGE2_PLAN.md`). Built `/your-data`: file, who left, columns, amounts, warnings, stop, and a one-sentence result. `src/lib/ownData.ts` talks to the worker.
+- Not in the menu, not prerendered and not in the sitemap: on the live host the address answers with status 404 and still opens the page. PR 3 moves it to `LAZY_PAGES`.
+- Left: PR 3 (the full result page, menu, privacy text), PR 4 (contact list), a résumé file.
+- Watch out: iPhones and iPads get "use a computer" until one has passed a check. The 5 MB limit for phones was not tried on a phone.
+
 **2026-12-27 (later) — model: `claude-opus-5-6` (Claude Code). Stage 2 approved; the phone check is ready to run; the engine is built.**
 - Did: the maintainer approved `docs/STAGE2_PLAN.md` with all four recommendations (DEC-028). Built the phone check on the branch `phone`, open at `https://phone.churnlens.pages.dev/phone-check`. Cloudflare now builds with Node 22.
 - Measured there in Chrome on the development laptop: the recorded figures, 196 MB of Python memory, 54 seconds with the download (33 MB), 31 seconds without it. The worker's strict policy (`'wasm-unsafe-eval'`, connections to our own site only) did not get in the way.
