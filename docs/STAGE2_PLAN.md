@@ -1,6 +1,6 @@
 # Stage 2 plan: bring your own data
 
-Status: **approved by the maintainer on 2026-12-27**, with all four decisions as recommended (DEC-028). In progress: PR 0, the phone check. (Model: `claude-opus-5-6`.)
+Status: **approved by the maintainer on 2026-12-27**, with all four decisions as recommended (DEC-028). PR 0, the phone check, waits for the maintainer's phone. PR 1, the engine, is built; no page uses it yet. (Model: `claude-opus-5-6`.)
 
 ## What a visitor gets
 
@@ -27,7 +27,7 @@ The trial (`docs/spikes/2026-12-browser-training.md`) showed that the project's 
 - **Columns left out by default, each with its reason:** identifiers, columns with one value, text columns with more than 50 different values. The visitor can change the choice.
 - **Columns that give the answer away,** such as a cancellation date: if one column alone separates leavers almost perfectly (ROC-AUC above 0.95), the page warns and asks before it trains.
 - **Money:** the visitor enters it. No amount is guessed. The fallback amounts in `config.yaml` are never used here.
-- **Refused, with the reason:** fewer than 500 rows, fewer than 100 leavers or 100 stayers, or a file above 20 MB. These are starting values. PR 1 measures whether they hold.
+- **Refused, with the reason:** fewer than 500 rows, fewer than 100 leavers or 100 stayers, or a file above 20 MB. PR 1 measured them (below) and they stay.
 
 ## Privacy
 
@@ -43,7 +43,7 @@ The trial (`docs/spikes/2026-12-browser-training.md`) showed that the project's 
 | PR | Content | Done when | Sessions |
 |---|---|---|---|
 | 0. Phone check | A hidden test page on a preview address: loads Python and trains on the telecom data | The maintainer ran it three times on a phone: no crash, first run under 2 minutes on Wi-Fi, later runs under 1 minute (the trial, slowed down 4 times, took 61 seconds with three models) | 0.5 |
-| 1. Engine | `own_data.py`, the build step, the worker and its security policy | In CI, the browser and normal Python give equal results on the telecom file and on one unrelated file; the trial's figures still hold (log loss 0.41381, validation profit 177,168, test ROC-AUC 0.8453) | 1 to 1.5 |
+| 1. Engine | `own_data.py`, the build step, the worker and its security policy | In CI, the browser and normal Python give equal results on the telecom file and on one unrelated file; the telecom file scores close to the live model, which has features made for it (log loss 0.4173 against 0.4138, held-out ROC-AUC 0.842 against 0.845) | 1 to 1.5 |
 | 2. Choosing a file | Upload, column choices, warnings, refusals, progress, cancel | Every rule above has a test that was seen failing; works by keyboard, at 320 px and with a screen reader | 1 |
 | 3. Results | Decision, profit curve, reliability, what drives the prediction, print; link in the menu; privacy text | The no-data-sent test passes; no text says "telecom" about the visitor's data; "Copy link" is absent, because a link would show the telecom answer | 1 |
 | 4. Contact list | A second file of current customers is scored; the visitor downloads who to contact | Same columns required; unknown values reported; cells that a spreadsheet would run as a formula are made harmless | 0.5 to 1 |
@@ -55,6 +55,31 @@ Total: 4 to 5 sessions. The roadmap said 3 to 4; the contact list and the phone 
 The page is on the branch `phone`, which is not merged, so nothing of it reaches the live site. It says nothing about files larger than the telecom file (7,043 rows, 1 MB); PR 1 measures the limits.
 
 The check counts only for the kind of phone it was done on. There are older reports of Pyodide failing in Safari and of iPhones closing pages that use much memory. Until an iPhone has passed, iPhones get the same sentence.
+
+## Measured in PR 1 (2026-12-27)
+
+**Few customers.** 12 random samples of the telecom file for each size. "Held" means that the profit per customer, checked on customers outside the sample, was inside the range the visitor would have seen.
+
+| Customers | Leavers | Largest reliability gap | Held-out ROC-AUC | Held | Better than contacting everybody or nobody |
+|---|---|---|---|---|---|
+| 500 | 100 | 0.09 | 0.70 to 0.91 | 12 of 12 | 12 of 12 |
+| 500 | 133 | 0.11 | 0.72 to 0.88 | 12 of 12 | 12 of 12 |
+| 1,000 | 265 | 0.08 | 0.76 to 0.89 | 12 of 12 | 12 of 12 |
+| 2,000 | 530 | 0.05 | 0.81 to 0.87 | 12 of 12 | 12 of 12 |
+
+So 500 customers are enough for the decision, on this one file. The single held-out ROC-AUC moves too much below 2,000 to be shown without a warning.
+
+**Large files.** WebAssembly in Node on the development laptop, the telecom rows repeated.
+
+| File | Rows | Read and check | Train | Memory |
+|---|---|---|---|---|
+| 1 MB | 7,043 | 0.6 s | 4 s | 196 MB |
+| 5 MB | 35,215 | 2.5 s | 13 s | 282 MB |
+| 19 MB | 140,860 | 9 s | 65 s | 406 MB |
+
+20 MB works on a computer. Phones need a lower limit, from the phone check.
+
+**Repeated customers.** In the repeated files the decision tree won with a flattering score, because copies of the same customer were in both the training and the check. The engine counts identical rows (`repeated`); PR 2 has to warn about them, and about a file with one row per customer per month, which is not detected.
 
 ## Limits the page must state
 

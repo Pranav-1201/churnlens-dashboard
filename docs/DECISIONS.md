@@ -138,3 +138,10 @@ Decided: (1) the downloadable contact list is part of the first version; (2) Pyo
 Why: one implementation in Python serves the server and the browser, and the visitor's file never leaves the computer. A public file network would learn each visitor's IP address.
 Cost: about 32 MB to download, once. The full plan is in `docs/STAGE2_PLAN.md`.
 Also decided: Cloudflare Pages builds with Node 22 instead of 20, for production and previews.
+
+**DEC-029 — The Stage 2 engine: one Python module, one worker with its own policy** (2026-12-27, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+How: `churn_intel/own_data.py` reads and checks any customer file and reuses the validation, calibration, model choice and profit rule. `public/own-data-worker.js` runs it with Pyodide. `scripts/python-files.mjs` puts Python into `dist/python` at build time; every file is checked against a checksum.
+Why a plain file in `public/`: a worker follows the policy sent with its own file, so it needs a fixed address for its header. The policy allows WebAssembly and connections to our own site only; a browser test proves that the worker cannot reach the scoring service. `public/_headers` is the source: `vite preview` reads it, and CI compares the Caddy image with it.
+Choices: a column is a number only if every filled cell is one. Every value other than the chosen one counts as "stayed", and the answer lists those values. A column is suspicious if it alone reaches a ROC-AUC above 0.95 on customers it was not fitted on.
+Cost: each build downloads 27 MB and the site grows by about 40 MB of files, which a visitor loads only when the worker starts. No page starts it yet.
+Rollback: revert the pull request's merge.
