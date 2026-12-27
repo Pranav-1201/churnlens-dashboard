@@ -8,3 +8,12 @@
 # The file names contain a hash of the content, so a file never changes.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# A worker follows the policy sent with its own file, not the page's. This one trains on the
+# visitor's file, so it may reach this site only, not the scoring service (DEC-028).
+/own-data-worker.js
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'
+
+# The folder name is Pyodide's version. python/project.json is asked for each time.
+/python/3*
+  Cache-Control: public, max-age=31536000, immutable

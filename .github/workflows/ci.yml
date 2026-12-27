@@ -96,6 +96,11 @@ jobs:
           curl -sf -o /dev/null http://localhost:8080/preview.png
           check /sitemap.xml "<loc>https://example.com/evidence</loc>"
           check /nowhere '<div id="root"></div>'
+          # The worker that trains on a visitor's file: same policy as on the public host.
+          want=$(grep -A1 '^/own-data-worker.js' public/_headers | tail -1 | tr -d '\r' | sed 's/^ *//')
+          got=$(curl -sI http://localhost:8080/own-data-worker.js | tr -d '\r' | grep -i '^content-security-policy' | sed 's/^[^:]*/Content-Security-Policy/')
+          test -n "$want" && test "$got" = "$want" || { echo "worker policy: got '$got', want '$want'"; exit 1; }
+          check /python/project.json '"base":"/python/'
           status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/nowhere)
           test "$status" = 404 || { echo "/nowhere answered $status"; exit 1; }
           docker stop churnlens-frontend

@@ -157,10 +157,11 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 
 ## 9. Session log (5-line handoff per session; newest first)
 
-**2026-12-27 (later) — model: `claude-opus-5-6` (Claude Code). Stage 2 approved; the phone check is ready to run.**
+**2026-12-27 (later) — model: `claude-opus-5-6` (Claude Code). Stage 2 approved; the phone check is ready to run; the engine is built.**
 - Did: the maintainer approved `docs/STAGE2_PLAN.md` with all four recommendations (DEC-028). Built the phone check on the branch `phone`, open at `https://phone.churnlens.pages.dev/phone-check`. Cloudflare now builds with Node 22.
 - Measured there in Chrome on the development laptop: the recorded figures, 196 MB of Python memory, 54 seconds with the download (33 MB), 31 seconds without it. The worker's strict policy (`'wasm-unsafe-eval'`, connections to our own site only) did not get in the way.
-- Left: the maintainer runs it three times on a phone and sends the table. Then PR 1, the engine. `scripts/python-files.mjs` on that branch is the start of its build step.
+- Left: the maintainer runs it three times on a phone and sends the table. Then PR 2, choosing a file.
+- PR 1, the engine, does not depend on the phone: `backend/churn_intel/own_data.py`, `public/own-data-worker.js`, `scripts/python-files.mjs` (DEC-029, limits measured in the plan). No page uses it yet.
 - Watch out: do not merge the branch `phone`. It would put the test page on the live site and 40 MB of files into every build. Delete it after the check.
 - Watch out: the laptop took twice as long as in the trial of 2026-12-24, so a phone may need more than the planned minute on later runs.
 
