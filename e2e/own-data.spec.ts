@@ -136,6 +136,8 @@ test("a visitor goes from a file to a decision on a small screen, with the keybo
   // The gym file with a column that is filled in only for those who left, and a long name.
   const [head, ...rows] = gym.csv.split("\n");
   const withDate = [`${head};opzegdatum_van_het_lidmaatschap_volgens_de_administratie`, ...rows.map((r, i) => `${r};${r.endsWith("gestopt") ? `2026-0${(i % 9) + 1}` : ""}`)];
+  // Off until the app has taken over the HTML. A visitor cannot use it before; setInputFiles could.
+  await expect(page.getByLabel("A CSV file of past customers")).toBeEnabled();
   await page.getByLabel("A CSV file of past customers").setInputFiles({ name: "leden.csv", mimeType: "text/csv", buffer: Buffer.from(withDate.join("\n")) });
   await expect(page.getByText("leden.csv: 1,200 rows and 6 columns.")).toBeVisible({ timeout: 90_000 });
   await expect(page.getByLabel("Column that says who left")).toHaveValue("Status");
