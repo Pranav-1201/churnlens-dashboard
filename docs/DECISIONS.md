@@ -132,3 +132,9 @@ Why: all 7 open npm advisories (3 critical, 2 high) were in the old build and te
 React plugin: Vite 8 compiles React files itself. The current SWC plugin needs a native file that Windows Application Control blocks on the development machine, so the plugin was removed. Cost: in `npm run dev` a change reloads the page instead of swapping the component in place. `@vitejs/plugin-react` would bring that back, as a new development package.
 Old phones: Vite 8 builds for iOS 16.4 and later by default. `build.target` keeps the list Vite 5 used.
 Rollback: revert the pull request's merge, then `npm ci`.
+
+**DEC-028 — Stage 2 trains in the visitor's browser with Pyodide, served from our own site** (2026-12-27, recorded by `claude-opus-5-6`). Approved by the maintainer.
+Decided: (1) the downloadable contact list is part of the first version; (2) Pyodide (MPL 2.0) is a new dependency, and its files come from our own site; (3) if phones fail the check, the page works on computers only and says so; (4) the menu entry is called "Your data".
+Why: one implementation in Python serves the server and the browser, and the visitor's file never leaves the computer. A public file network would learn each visitor's IP address.
+Cost: about 32 MB to download, once. The full plan is in `docs/STAGE2_PLAN.md`.
+Also decided: Cloudflare Pages builds with Node 22 instead of 20, for production and previews.

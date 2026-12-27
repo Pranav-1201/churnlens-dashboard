@@ -1,6 +1,6 @@
 # Stage 2 plan: bring your own data
 
-Status: **proposed on 2026-12-27, waiting for the maintainer.** Nothing is built. Merging this file does not approve it. (Model: `claude-opus-5-6`.)
+Status: **approved by the maintainer on 2026-12-27**, with all four decisions as recommended (DEC-028). In progress: PR 0, the phone check. (Model: `claude-opus-5-6`.)
 
 ## What a visitor gets
 
@@ -52,6 +52,8 @@ Total: 4 to 5 sessions. The roadmap said 3 to 4; the contact list and the phone 
 
 **If the phone check fails:** the page works on computers, and a phone gets a sentence saying so before anything is downloaded. The rest of the plan stays.
 
+The page is on the branch `phone`, which is not merged, so nothing of it reaches the live site. It says nothing about files larger than the telecom file (7,043 rows, 1 MB); PR 1 measures the limits.
+
 The check counts only for the kind of phone it was done on. There are older reports of Pyodide failing in Safari and of iPhones closing pages that use much memory. Until an iPhone has passed, iPhones get the same sentence.
 
 ## Limits the page must state
@@ -61,6 +63,8 @@ The check counts only for the kind of phone it was done on. There are older repo
 - A model trained in a browser tab is not saved. Next month's customers need the training to run again.
 
 ## Decisions for the maintainer
+
+All four were answered "yes" on 2026-12-27.
 
 1. **Contact list (PR 4) in the first version?** Recommended: yes. Without it, a visitor learns whether offers pay, but not whom to contact. It is last, so it can still be dropped.
 2. **Pyodide as a new dependency, served from our own site?** Recommended: yes. It is open source (MPL 2.0). The alternative is a public file network, which would learn each visitor's IP address.

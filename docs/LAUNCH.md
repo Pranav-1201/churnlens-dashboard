@@ -58,7 +58,7 @@ So 3 is the visitor's own address. Measure again if the API gets its own domain 
 
 ## The live website
 
-Cloudflare Pages, free plan, since 2026-12-24: `https://churnlens.pages.dev`. Every merge to `main` deploys it. Build command `npm ci && npm run build`, output `dist`, variables `NODE_VERSION=20`, `SKIP_DEPENDENCY_INSTALL=1` (otherwise the host may install the Python packages too), `VITE_API_BASE_URL=https://churnlens-api-46di.onrender.com`, `VITE_READ_ONLY=true`, `SITE_URL=https://churnlens.pages.dev`.
+Cloudflare Pages, free plan, since 2026-12-24: `https://churnlens.pages.dev`. Every merge to `main` deploys it. Build command `npm ci && npm run build`, output `dist`, variables (the same for production and previews) `NODE_VERSION=22` (20 until 2026-12-27), `SKIP_DEPENDENCY_INSTALL=1` (otherwise the host may install the Python packages too), `VITE_API_BASE_URL=https://churnlens-api-46di.onrender.com`, `VITE_READ_ONLY=true`, `SITE_URL=https://churnlens.pages.dev`.
 
 - Checked: all seven pages answer 200 with their text, an unknown address answers 404, the safety headers are sent, files with a hash in their name are cached for a year.
 - Other branches get a preview address of their own. Scoring does not work there, because the API accepts the main address only.
