@@ -1,6 +1,6 @@
 # Stage 2 plan: bring your own data
 
-Status: **approved by the maintainer on 2026-12-27**, with all four decisions as recommended (DEC-028). PR 0, the phone check, passed. PR 1, the engine, is merged. PR 2, choosing a file, is built at `/your-data`, not in the menu yet. (Model: `claude-opus-5-6`.)
+Status: **approved by the maintainer on 2026-12-27**, with all four decisions as recommended (DEC-028). PR 0, the phone check, passed. PR 1, the engine, is merged. PR 2, choosing a file, is merged. PR 3 puts the results and the menu entry in place (DEC-030). PR 4, the contact list, is left. (Model: `claude-opus-5-6`.)
 
 ## What a visitor gets
 
@@ -62,7 +62,7 @@ Total: 4 to 5 sessions. The roadmap said 3 to 4; the contact list and the phone 
 
 It is one fast phone and a file of 1 MB. An older phone or a larger file was not tried. The test page was on a branch of its own that is deleted; nothing of it reached the live site.
 
-The check counts only for the kind of phone it was done on. There are older reports of Pyodide failing in Safari and of iPhones closing pages that use much memory. Until an iPhone has passed, iPhones get the same sentence.
+The check counts only for the kind of phone it was done on. There are older reports of Pyodide failing in Safari and of iPhones closing pages that use much memory. Until an iPhone has passed, iPhones get the same sentence. The maintainer wants to test one later.
 
 ## Measured in PR 1 (2026-12-27)
 
@@ -87,7 +87,7 @@ So 500 customers are enough for the decision, on this one file. The single held-
 
 20 MB works on a computer. Phones may use up to 5 MB: that needs 282 MB of memory where the phone check needed 196, a cautious step that no phone has shown yet.
 
-**Repeated customers.** In the repeated files the decision tree won with a flattering score, because copies of the same customer were in both the training and the check. The engine counts identical rows (`repeated`); The page warns about them before training, and asks for one row per customer. A file with one row per customer per month is not detected.
+**Repeated customers.** In the repeated files the decision tree won with a flattering score, because copies of the same customer were in both the training and the check. The engine counts identical rows (`repeated`). The page warns about them before training, and asks for one row per customer. A file with one row per customer per month is not detected.
 
 ## Limits the page must state
 

@@ -4,6 +4,7 @@ import {
 
 import { BarList, DataTable, Figure } from "@/components/Figure";
 import { Page, Section } from "@/components/Page";
+import { ReliabilityChart, UnitChart } from "@/components/UnitChart";
 import { WithResults } from "@/components/WithResults";
 import annHistory from "@/data/ann_history.json";
 import optunaHistory from "@/data/optuna_history.json";
@@ -24,34 +25,7 @@ const CONTENTS = [
   ["experiments", "Recorded experiments"],
 ] as const;
 
-const DIAGONAL: [{ x: number; y: number }, { x: number; y: number }] = [{ x: 0, y: 0 }, { x: 1, y: 1 }];
 const whole = (v: number) => percent(v, 0);
-
-function UnitChart({ data, x, y, xLabel, yLabel, dots = false, children }: {
-  data: object[];
-  x: string;
-  y: string;
-  xLabel: string;
-  yLabel: string;
-  dots?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <ResponsiveContainer width="100%" height={300}>
-      <LineChart data={data} margin={{ top: 8, right: 12, bottom: 20 }} accessibilityLayer={false}>
-        <CartesianGrid stroke={GRID} vertical={false} />
-        <XAxis
-          dataKey={x} type="number" domain={[0, 1]} tick={AXIS} tickFormatter={whole}
-          label={{ value: xLabel, position: "insideBottom", offset: -12, ...AXIS }}
-        />
-        <YAxis domain={[0, 1]} width={48} tick={AXIS} tickFormatter={whole} />
-        <Tooltip {...TOOLTIP} formatter={(v: number) => percent(v)} labelFormatter={(v: number) => `${xLabel}: ${percent(v)}`} />
-        {children}
-        <Line dataKey={y} name={yLabel} stroke={PRIMARY} strokeWidth={2} dot={dots} isAnimationActive={false} />
-      </LineChart>
-    </ResponsiveContainer>
-  );
-}
 
 function Choice({ results }: { results: PipelineResults }) {
   const models = byLogLoss(results.models);
@@ -119,9 +93,7 @@ function Probabilities({ results }: { results: PipelineResults }) {
         columns={["Customers", "Predicted churn", "Actual churn", "Gap"]}
         rows={calibration.after.bins.map((b) => [count(b.n), percent(b.predicted), percent(b.observed), percent(b.gap)])}
       >
-        <UnitChart data={calibration.after.bins} x="predicted" y="observed" xLabel="Predicted churn" yLabel="Actual churn" dots>
-          <ReferenceLine segment={DIAGONAL} stroke={INK} strokeDasharray="4 4" />
-        </UnitChart>
+        <ReliabilityChart bins={calibration.after.bins} />
       </Figure>
     </Section>
   );
@@ -188,9 +160,7 @@ function Ranking({ results }: { results: PipelineResults }) {
             columns={["Loyal customers disturbed", "Churners found"]}
             rows={roc.points.map((p) => [percent(p.fpr), percent(p.tpr)])}
           >
-            <UnitChart data={roc.points} x="fpr" y="tpr" xLabel="Loyal customers disturbed" yLabel="Churners found">
-              <ReferenceLine segment={DIAGONAL} stroke={INK} strokeDasharray="4 4" />
-            </UnitChart>
+            <UnitChart data={roc.points} x="fpr" y="tpr" xLabel="Loyal customers disturbed" yLabel="Churners found" diagonal />
           </Figure>
         )}
         {pr && (

@@ -6,6 +6,13 @@ export function money(amount: number): string {
   return `${whole < 0 ? "-" : ""}${CURRENCY}${Math.abs(whole).toLocaleString("en-US")}`;
 }
 
+/** An amount in a currency this site does not know: no symbol, and cents while they matter. */
+export function plainAmount(amount: number): string {
+  const digits = Math.abs(amount) < 100 && !Number.isInteger(amount) ? 2 : 0;
+  const text = amount.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return /[1-9]/.test(text) ? text : "0";
+}
+
 export const percent = (share: number, digits = 1) => `${(share * 100).toFixed(digits)}%`;
 
 /** Said wherever the offer success rate is shown (DEC-021). */

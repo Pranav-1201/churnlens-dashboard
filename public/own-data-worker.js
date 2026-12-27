@@ -2,7 +2,7 @@
 // A module worker with a fixed address, because its security policy is a header for this file
 // (public/_headers): it can load from this site only, so the visitor's data cannot leave.
 //
-// Messages in:  { id, task: "read", content: ArrayBuffer }
+// Messages in:  { id, task: "read", content: File or ArrayBuffer }
 //               { id, task: "values", target }
 //               { id, task: "check", target, left, columns }
 //               { id, task: "train", value, offerCost, saveRate }
@@ -54,7 +54,7 @@ def run(task, *args):
 }
 
 const TASKS = {
-  read: (m) => [new Uint8Array(m.content)],
+  read: (m, step, content) => [new Uint8Array(content)],
   values: (m) => [m.target],
   check: (m) => [m.target, m.left, JSON.stringify(m.columns)],
   train: (m, step) => [m.value, m.offerCost, m.saveRate, step],
@@ -64,9 +64,11 @@ async function handle(message) {
   const { id, task } = message;
   const step = (name) => postMessage({ id, step: name });
   try {
+    // Read here and not in the page: this is the part that cannot reach another site.
+    const content = task === "read" && (await new Blob([message.content]).arrayBuffer());
     ready ??= start(step);
     const run = await ready;
-    const result = run(task, ...TASKS[task](message, step));
+    const result = run(task, ...TASKS[task](message, step, content));
     const [answer, refused] = result.toJs();
     result.destroy();
     postMessage(refused ? { id, refused } : { id, answer: JSON.parse(answer) });

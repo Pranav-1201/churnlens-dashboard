@@ -55,7 +55,7 @@ function textOf(html, pattern, path) {
 
 for (const path of PUBLIC_PATHS) {
   const html = await render(path);
-  if (/Loading the|did not load|Page not found|NaN|undefined/.test(html)) throw new Error(`${path}: rendered without its content`);
+  if (/Loading the|did not load|Page not found|too old|NaN|undefined/.test(html)) throw new Error(`${path}: rendered without its content`);
   const title = `${textOf(html, /<h1[^>]*>([\s\S]*?)<\/h1>/, path)} | ChurnLens`;
   const lead = textOf(html, /<\/h1><p[^>]*>([\s\S]*?)<\/p>/, path);
   // Until the app takes over, a control would lose what is typed into it, so none can be used yet.

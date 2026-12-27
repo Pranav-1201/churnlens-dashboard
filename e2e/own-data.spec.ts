@@ -130,6 +130,8 @@ test("a visitor goes from a file to a decision on a small screen, with the keybo
     await page.screenshot({ path: `test-results/pages/your-data-${when.replace(/ /g, "-")}-320.png`, fullPage: true });
   };
   await page.setViewportSize({ width: 320, height: 800 });
+  const requests: { url: string; method: string }[] = [];
+  page.on("request", (r) => requests.push({ url: r.url(), method: r.method() }));
   await page.goto("/your-data");
   // The gym file with a column that is filled in only for those who left, and a long name.
   const [head, ...rows] = gym.csv.split("\n");
@@ -158,5 +160,27 @@ test("a visitor goes from a file to a decision on a small screen, with the keybo
   const { decision } = inPython(gym);
   await expect(page.getByText(`Contact ${decision.contacted} of 944 customers.`)).toBeVisible({ timeout: 60_000 });
   await serious("done");
+
+  // A table opened on a small screen scrolls inside itself, with its numbers in one piece.
+  await page.getByText("Show the numbers").first().click();
+  await serious("numbers");
+  const cell = page.getByRole("region", { name: "Decision at each success rate" }).getByRole("cell").nth(3);
+  expect((await cell.boundingBox())!.height).toBeLessThan(50);
+
+  // Nothing on the page, the footer included, speaks of the sample data.
+  expect(await page.locator("body").innerText()).not.toMatch(/telecom|IBM|\$|Copy link|NaN|undefined/i);
+
+  // Printed: the answer and what it rests on, without the form.
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByLabel("Value of a kept customer")).toBeHidden();
+  await expect(page.getByRole("definition").filter({ hasText: "leden.csv" })).toBeVisible();
+  await page.emulateMedia({ media: null });
+
+  // The file, the choices and the amounts went nowhere: not into a request, the address or storage.
+  expect(requests.some((r) => r.url.endsWith("/pyodide.asm.wasm"))).toBe(true);
+  expect(requests.filter((r) => r.method !== "GET" || /[?]|leden|gestopt|opzeg/i.test(r.url))).toEqual([]);
+  expect(requests.filter((r) => !/^(http:\/\/localhost:4173\/|data:|blob:)/.test(r.url))).toEqual([]);
+  expect(page.url()).toBe("http://localhost:4173/your-data");
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).toBe("[{},{}]");
   expect(problems).toEqual([]);
 });

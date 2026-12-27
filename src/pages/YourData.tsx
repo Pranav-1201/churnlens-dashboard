@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { OwnResultView, type Basis } from "@/components/OwnResult";
 import { Page, Section } from "@/components/Page";
 import { count, percent } from "@/lib/format";
 import {
@@ -115,24 +116,28 @@ function Tool() {
   const [step, setStep] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [report, setReport] = useState<Report | null>(null);
-  const [result, setResult] = useState<OwnResult | null>(null);
+  const [trained, setTrained] = useState<{ result: OwnResult; basis: Basis } | null>(null);
   const source = useRef<OwnDataFile | null>(null);
+  const jobs = useRef(0); // the number of the latest piece of work; older ones no longer count
+  const training = useRef(false);
   const answer = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => source.current?.cancel(), []);
-  useEffect(() => { if (result) answer.current?.focus(); }, [result]);
+  useEffect(() => { if (trained) answer.current?.focus(); }, [trained]);
 
   /** Runs one piece of work, with its progress, and turns every way it can end into words. */
-  async function work(first: string, job: (from: OwnDataFile) => Promise<void>) {
+  async function work(first: string, job: (from: OwnDataFile, counts: () => boolean) => Promise<void>) {
     const from = source.current;
     if (!from) return;
+    const id = ++jobs.current;
+    const counts = () => source.current === from && jobs.current === id;
     setProblem(null);
     setStep(first);
     try {
-      await job(from);
+      await job(from, counts);
     } catch (e) {
-      // Another file was chosen meanwhile: this work no longer matters.
-      if (source.current !== from || e instanceof Cancelled) return;
+      // Another file or column was chosen meanwhile: this work no longer matters.
+      if (!counts() || e instanceof Cancelled) return;
       setProblem(e instanceof Refused
         ? { text: e.message }
         : {
@@ -140,11 +145,24 @@ function Tool() {
           retry: () => void work(first, job),
         });
     } finally {
-      if (source.current === from) setStep(null);
+      if (counts()) setStep(null);
     }
   }
 
-  const outdated = () => { setReport(null); setResult(null); setProblem(null); };
+  function stop() {
+    source.current?.cancel();
+    jobs.current++;
+    training.current = false;
+    setStep(null);
+  }
+
+  /** A choice changed: what was worked out, or is being worked out, belongs to the old one. */
+  function outdated() {
+    if (training.current) stop();
+    setReport(null);
+    setTrained(null);
+    setProblem(null);
+  }
 
   async function chooseTarget(name: string) {
     outdated();
@@ -152,9 +170,9 @@ function Tool() {
     setValues([]);
     setLeft("");
     if (!name) return;
-    await work("Counting the values", async (from) => {
+    await work("Counting the values", async (from, counts) => {
       const found = await from.ask<ValueCount[]>({ task: "values", target: name });
-      if (source.current !== from) return;
+      if (!counts()) return;
       setValues(found);
       setLeft(likelyLeft(found));
     });
@@ -162,10 +180,9 @@ function Tool() {
 
   function chooseFile(chosen: File | undefined) {
     if (!chosen) return;
-    source.current?.cancel();
+    stop();
     source.current = null;
     outdated();
-    setStep(null);
     setInfo(null);
     setTarget("");
     setValues([]);
@@ -175,9 +192,9 @@ function Tool() {
     const tooLarge = sizeProblem(chosen);
     if (tooLarge) return setProblem({ text: tooLarge });
     source.current = new OwnDataFile(chosen, setStep);
-    void work("Reading the file", async (from) => {
+    void work("Reading the file", async (from, counts) => {
       const found = await from.read();
-      if (source.current !== from) return;
+      if (!counts()) return;
       setInfo(found);
       setUsed(new Set(found.columns.filter((c) => !c.leave_out).map((c) => c.name)));
       const likely = likelyTarget(found.columns);
@@ -197,13 +214,18 @@ function Tool() {
     setAsked(true);
     if (missing) return;
     outdated();
-    void work("Checking the columns", async (from) => {
-      const found = await from.ask<Report>({ task: "check", target, left, columns: names });
-      if (source.current !== from) return;
-      setReport(found);
-      if (!confirmed && (found.suspicious.length > 0 || found.repeated > 0)) return;
-      const trained = await from.ask<OwnResult>({ task: "train", ...economics });
-      if (source.current === from) setResult(trained);
+    void work("Checking the columns", async (from, counts) => {
+      training.current = true;
+      try {
+        const found = await from.ask<Report>({ task: "check", target, left, columns: names });
+        if (!counts()) return;
+        setReport(found);
+        if (!confirmed && (found.suspicious.length > 0 || found.repeated > 0)) return;
+        const result = await from.ask<OwnResult>({ task: "train", ...economics });
+        if (counts()) setTrained({ result, basis: { file: file!.name, target, left, columns: names, economics, report: found } });
+      } finally {
+        if (counts()) training.current = false;
+      }
     });
   }
 
@@ -219,147 +241,140 @@ function Tool() {
   const leftCount = values.find((v) => v.value === left)?.count ?? 0;
   const total = values.reduce((n, v) => n + v.count, 0);
   const others = values.filter((v) => v.value !== left);
-  const waiting = report && !result && !busy && !problem && (report.suspicious.length > 0 || report.repeated > 0);
+  const waiting = report && !trained && !busy && !problem && (report.suspicious.length > 0 || report.repeated > 0);
+
+  const shown = trained && Object.keys(problems).length === 0 ? trained : null;
 
   return (
     <>
-      <Section title="1. Choose your file">
-        <Field
-          label="A CSV file of past customers"
-          hint={`One row per customer, up to ${maxMegabytes()} MB, with at least 500 customers and 100 who left. The first use downloads about ${DOWNLOAD_MB} MB of tools, so use Wi-Fi.`}
-        >
-          {(ids) => (
-            <input {...ids} type="file" accept=".csv,.tsv,.txt,text/csv" className="block w-full max-w-md text-sm file:mr-4 file:min-h-11 file:rounded file:border file:border-solid file:border-input file:bg-card file:px-4 file:font-medium file:text-foreground" onChange={(e) => chooseFile(e.target.files?.[0])} />
+      {/* Names from the visitor's file can be long and without a space. */}
+      <div className={`[overflow-wrap:anywhere] ${shown ? "print:hidden" : ""}`}>
+        <Section title="1. Choose your file">
+          <Field
+            label="A CSV file of past customers"
+            hint={`One row per customer, up to ${maxMegabytes()} MB, with at least 500 customers and 100 who left. The first use downloads about ${DOWNLOAD_MB} MB of tools, so use Wi-Fi.`}
+          >
+            {(ids) => (
+              <input {...ids} type="file" accept=".csv,.tsv,.txt,text/csv" className="block w-full max-w-md text-sm file:mr-4 file:min-h-11 file:rounded file:border file:border-solid file:border-input file:bg-card file:px-4 file:font-medium file:text-foreground" onChange={(e) => chooseFile(e.target.files?.[0])} />
+            )}
+          </Field>
+          <p className="mt-4 max-w-prose">
+            <strong>Your file stays on this device.</strong> The model is trained inside your browser, and the part that reads
+            your file cannot connect to any other site. Nothing is stored: closing the page removes everything.
+          </p>
+          {info && file && (
+            <p className="mt-4">{file.name}: {count(info.rows)} rows and {count(info.columns.length)} columns.</p>
           )}
-        </Field>
-        <p className="mt-4 max-w-prose">
-          <strong>Your file stays on this device.</strong> The model is trained inside your browser, and the part that reads
-          your file cannot connect to any other site. Nothing is stored: closing the page removes everything.
-        </p>
-        {info && file && (
-          <p className="mt-4">{file.name}: {count(info.rows)} rows and {count(info.columns.length)} columns.</p>
-        )}
-      </Section>
+        </Section>
 
-      {info && (
-        <form aria-label="Your data" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) train(picked(), false); }}>
-          <Section title="2. Who left?">
-            <div className="grid gap-6 sm:grid-cols-2">
-              <Field label="Column that says who left" problem={asked && !target ? missing! : undefined}>
-                {(ids) => (
-                  <select {...ids} className="control" value={target} onChange={(e) => void chooseTarget(e.target.value)}>
-                    <option value="">Choose a column</option>
-                    {info.columns.filter(canBeTarget).map((c) => <option key={c.name}>{c.name}</option>)}
-                  </select>
-                )}
-              </Field>
-              {values.length > 0 && (
-                <Field label="Value that means “left”" problem={asked && !left ? missing! : undefined}>
+        {info && (
+          <form aria-label="Your data" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) train(picked(), false); }}>
+            <Section title="2. Who left?">
+              <div className="grid gap-6 sm:grid-cols-2">
+                <Field label="Column that says who left" problem={asked && !target ? missing! : undefined}>
                   {(ids) => (
-                    <select {...ids} className="control" value={left} onChange={(e) => { outdated(); setLeft(e.target.value); }}>
-                      <option value="">Choose a value</option>
-                      {values.map((v) => <option key={v.value} value={v.value}>{`${v.value} (${count(v.count)})`}</option>)}
+                    <select {...ids} className="control" value={target} onChange={(e) => void chooseTarget(e.target.value)}>
+                      <option value="">Choose a column</option>
+                      {info.columns.filter(canBeTarget).map((c) => <option key={c.name}>{c.name}</option>)}
                     </select>
                   )}
                 </Field>
+                {values.length > 0 && (
+                  <Field label="Value that means “left”" problem={asked && !left ? missing! : undefined}>
+                    {(ids) => (
+                      <select {...ids} className="control" value={left} onChange={(e) => { outdated(); setLeft(e.target.value); }}>
+                        <option value="">Choose a value</option>
+                        {values.map((v) => <option key={v.value} value={v.value}>{`${v.value} (${count(v.count)})`}</option>)}
+                      </select>
+                    )}
+                  </Field>
+                )}
+              </div>
+              {left && (
+                <p className="mt-4 max-w-prose">
+                  {count(leftCount)} of {count(total)} customers left ({percent(leftCount / total)}). Counted as stayed:{" "}
+                  {names(others.slice(0, 5).map((v) => v.value))}{others.length > 5 && ` and ${others.length - 5} more values`}.
+                  {info.rows > total && ` ${count(info.rows - total)} rows have no value there and are not used.`}
+                </p>
               )}
-            </div>
-            {left && (
-              <p className="mt-4 max-w-prose">
-                {count(leftCount)} of {count(total)} customers left ({percent(leftCount / total)}). Counted as stayed:{" "}
-                {names(others.slice(0, 5).map((v) => v.value))}{others.length > 5 && ` and ${others.length - 5} more values`}.
-                {info.rows > total && ` ${count(info.rows - total)} rows have no value there and are not used.`}
+              <p className="mt-4 max-w-prose text-sm text-muted-foreground">
+                An empty cell means “not known”. If it means “still a customer” in your file, write that into the cells first.
               </p>
-            )}
-            <p className="mt-4 max-w-prose text-sm text-muted-foreground">
-              An empty cell means “not known”. If it means “still a customer” in your file, write that into the cells first.
-            </p>
-          </Section>
+            </Section>
 
-          <Section
-            title="3. What may the model use?"
-            lead="Keep only what you knew while the customer was still with you. Leave out whatever was filled in because they left."
-          >
-            <fieldset>
-              <legend className="font-medium">{count(picked().length)} of {count(columns.length)} columns chosen</legend>
-              <ul className="mt-2 max-w-3xl border-t">
-                {columns.map((c) => (
-                  <ColumnChoice
-                    key={c.name}
-                    column={c}
-                    checked={used.has(c.name)}
-                    onChange={() => {
-                      outdated();
-                      const next = new Set(used);
-                      if (!next.delete(c.name)) next.add(c.name);
-                      setUsed(next);
-                    }}
-                  />
-                ))}
-              </ul>
-            </fieldset>
-          </Section>
-
-          <Section title="4. What is an offer worth?" lead="These are your figures. Nothing is filled in for you.">
-            <div className="grid gap-6 sm:grid-cols-3">
-              {AMOUNTS.map(([key, label, hint]) => (
-                <Field key={key} label={label} hint={hint} problem={asked || amounts[key] ? problems[key] : undefined}>
-                  {(ids) => (
-                    <input
-                      {...ids}
-                      className="control max-w-[10rem] tabular-nums"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      value={amounts[key]}
-                      onChange={(e) => { outdated(); setAmounts({ ...amounts, [key]: e.target.value }); }}
+            <Section
+              title="3. What may the model use?"
+              lead="Keep only what you knew while the customer was still with you. Leave out whatever was filled in because they left."
+            >
+              <fieldset>
+                <legend className="font-medium">{count(picked().length)} of {count(columns.length)} columns chosen</legend>
+                <ul className="mt-2 max-w-3xl border-t">
+                  {columns.map((c) => (
+                    <ColumnChoice
+                      key={c.name}
+                      column={c}
+                      checked={used.has(c.name)}
+                      onChange={() => {
+                        outdated();
+                        const next = new Set(used);
+                        if (!next.delete(c.name)) next.add(c.name);
+                        setUsed(next);
+                      }}
                     />
-                  )}
-                </Field>
-              ))}
-            </div>
-            <button type="submit" className="button mt-8 w-full sm:w-auto" disabled={busy}>Train the model</button>
-            {asked && missing && <p role="alert" className="mt-3 font-medium text-risk">{missing}</p>}
-            {waiting && <Warnings report={report} onLeaveOut={leaveOutAndTrain} onGoOn={() => train(picked(), true)} />}
-          </Section>
-        </form>
-      )}
+                  ))}
+                </ul>
+              </fieldset>
+            </Section>
 
-      <div role="status">
-        {busy && <p className="border-l-4 border-primary pl-4">{step}.</p>}
-      </div>
-      {busy && (
-        <button
-          type="button"
-          className="button-quiet mt-3"
-          onClick={() => {
-            source.current?.cancel();
-            setStep(null);
-            if (!info) { source.current = null; setProblem({ text: "Stopped. Choose a file to start again." }); }
-          }}
-        >
-          Stop
-        </button>
-      )}
-      {problem && (
-        <div role="alert" className="border-l-4 border-risk pl-4">
-          <p className="max-w-prose">{problem.text}</p>
-          {problem.retry && <button type="button" className="button-quiet mt-3" onClick={problem.retry}>Try again</button>}
+            <Section title="4. What is an offer worth?" lead="These are your figures. Nothing is filled in for you.">
+              <div className="grid gap-6 sm:grid-cols-3">
+                {AMOUNTS.map(([key, label, hint]) => (
+                  <Field key={key} label={label} hint={hint} problem={asked || amounts[key] ? problems[key] : undefined}>
+                    {(ids) => (
+                      <input
+                        {...ids}
+                        className="control max-w-[10rem] tabular-nums"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        value={amounts[key]}
+                        onChange={(e) => { setAmounts({ ...amounts, [key]: e.target.value }); }}
+                      />
+                    )}
+                  </Field>
+                ))}
+              </div>
+              <button type="submit" className="button mt-8 w-full sm:w-auto" disabled={busy}>Train the model</button>
+              {asked && missing && <p role="alert" className="mt-3 font-medium text-risk">{missing}</p>}
+              {waiting && <Warnings report={report} onLeaveOut={leaveOutAndTrain} onGoOn={() => train(picked(), true)} />}
+            </Section>
+          </form>
+        )}
+
+        <div role="status">
+          {busy && <p className="border-l-4 border-primary pl-4">{step}.</p>}
         </div>
-      )}
-      {result && (
+        {busy && (
+          <button
+            type="button"
+            className="button-quiet mt-3"
+            onClick={() => {
+              stop();
+              if (!info) { source.current = null; setProblem({ text: "Stopped. Choose a file to start again." }); }
+            }}
+          >
+            Stop
+          </button>
+        )}
+        {problem && (
+          <div role="alert" className="border-l-4 border-risk pl-4">
+            <p className="max-w-prose">{problem.text}</p>
+            {problem.retry && <button type="button" className="button-quiet mt-3" onClick={problem.retry}>Try again</button>}
+          </div>
+        )}
+      </div>
+      {shown && (
         <div ref={answer} tabIndex={-1} className="outline-none">
-          <Section title="Result">
-            <p className="font-serif text-3xl font-semibold leading-tight">
-              {result.decision.contacted > 0
-                ? `Contact ${count(result.decision.contacted)} of ${count(result.validation.probs.length)} customers.`
-                : "Contact nobody."}
-            </p>
-            <p className="mt-3 max-w-prose text-lg">
-              {result.decision.contacted > 0
-                ? `Expected profit ${count(Math.round(result.decision.profit))}, in your currency, if ${amounts.success}% of offers work.`
-                : "With these amounts, no offer earns back what it costs."}
-            </p>
-          </Section>
+          <OwnResultView {...shown} economics={economics} />
         </div>
       )}
     </>
@@ -367,16 +382,14 @@ function Tool() {
 }
 
 export default function YourData() {
-  const [device] = useState(() => (typeof navigator === "undefined" ? null : deviceProblem()));
+  // The HTML written at build time shows the page as for a device that can do it.
+  const device = useSyncExternalStore(() => () => {}, () => deviceProblem(), () => null);
   return (
     <Page
       title="Your data"
-      lead="Choose a file of your past customers. Your browser trains a model on it and works out who would have been worth an offer."
+      lead="Choose a file of your past customers. Your browser trains a model on it and works out who would have been worth an offer. The file is not uploaded."
     >
-      {device ? <p role="alert" className="max-w-prose border-l-4 border-risk pl-4">{device}</p> : (
-        // Names from the visitor's file can be long and without a space.
-        <div className="[overflow-wrap:anywhere]"><Tool /></div>
-      )}
+      {device ? <p role="alert" className="max-w-prose border-l-4 border-risk pl-4">{device}</p> : <Tool />}
     </Page>
   );
 }

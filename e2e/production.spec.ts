@@ -6,7 +6,7 @@ import { OLD_ROUTES } from "../src/lib/links";
 // read-only), so every page must show the committed results on its own. Before this test
 // existed, the demo failed and 12 of 23 routes were empty.
 
-const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about", "/privacy"];
+const PAGES = ["/", "/decide", "/customer", "/evidence", "/method", "/about", "/privacy", "/your-data"];
 
 /** Collects uncaught page errors and console errors so a route cannot "pass" while broken. */
 function watchErrors(page: Page): string[] {

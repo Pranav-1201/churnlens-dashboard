@@ -145,3 +145,11 @@ Why a plain file in `public/`: a worker follows the policy sent with its own fil
 Choices: a column is a number only if every filled cell is one. Every value other than the chosen one counts as "stayed", and the answer lists those values. A column is suspicious if it alone reaches a ROC-AUC above 0.95 on customers it was not fitted on.
 Cost: each build downloads 27 MB and the site grows by about 40 MB of files, which a visitor loads only when the worker starts. No page starts it yet.
 Rollback: revert the pull request's merge.
+
+**DEC-030 — The page "Your data": devices, amounts and wording** (2026-12-27, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+Devices: iPhones and iPads are told to use a computer until one has passed the phone check. Phones may use files up to 5 MB, computers up to 20 MB. No phone has shown 5 MB yet.
+Amounts: the model does not depend on them, so the page works out new amounts itself with `src/lib/decision.ts`, which is checked against Python (DEC-011). The range from the training is shown only for the amounts of the training. Changing the file, the value that means "left" or a column withdraws the result and stops a running training.
+Not in the address: the amounts, the choices and the result. There is no "Copy link", because a link could not show the result.
+Who reads the file: the worker, whose policy allows this site only. The page passes the file on unread.
+Wording: amounts have no currency symbol, columns keep the visitor's names, and headings claim nothing about the result. The page warns if the choice earns nothing, if the range includes a loss, if contacting everybody earns as much, and if the largest reliability gap is above 10%. The 10% is a judgement: samples of 500 customers had gaps of 9% to 11%.
+Rollback: revert the pull request's merge.

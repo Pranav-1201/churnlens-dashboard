@@ -6,7 +6,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { plainAmount } from "@/lib/format";
 import { deviceProblem, likelyLeft, likelyTarget, maxMegabytes, sizeProblem, type Column, type Report } from "@/lib/ownData";
+import { stubLayout } from "@/test/results";
 import YourData from "./YourData";
 
 const column = (name: string, over: Partial<Column> = {}): Column => ({
@@ -23,13 +25,22 @@ const COLUMNS = [
 const REPORT: Report = {
   rows: 900, used: 890, repeated: 0, without_answer: 10, leavers: 200, stayers: 690, counted_as_stayed: ["active", "paused"], suspicious: [],
 };
+/** 300 customers at 60%, half of them left; 700 at 5%, of whom 14 left. */
+const VALIDATION = {
+  y_true: [...Array(1000).keys()].map((i) => (i < 150 || (i >= 300 && i < 314) ? 1 : 0)),
+  probs: [...Array(1000).keys()].map((i) => (i < 300 ? 0.6 : 0.05)),
+};
 const RESULT = {
-  model: "Logistic Regression", threshold: 0.2, break_even: 0.2,
-  decision: { contacted: 300, tp: 150, fp: 150, profit: 12345.6, contact_everybody: 5, interval: [1, 2] },
-  validation: { y_true: [], probs: Array(712).fill(0.5) },
+  model: "Logistic Regression",
+  models: [{ name: "Logistic Regression", log_loss_mean: 0.41 }, { name: "Decision Tree", log_loss_mean: 0.45 }],
+  decision: { interval: [4321, 7654] },
+  reliability: { max_gap: 0.04, bins: [{ n: 700, predicted: 0.05, observed: 0.02, gap: 0.03 }, { n: 300, predicted: 0.6, observed: 0.5, gap: 0.1 }] },
+  held_out: { customers: 250, roc_auc: 0.81, max_gap: 0.07 },
+  drivers: [{ column: "tenure", effect: 0.7 }, { column: "visits", effect: 0.2 }],
+  validation: VALIDATION,
 };
 
-type Message = { id: number; task: string; content?: ArrayBuffer; columns?: string[] } & Record<string, unknown>;
+type Message = { id: number; task: string; content?: unknown; columns?: string[] } & Record<string, unknown>;
 type Reply = { answer: unknown } | { refused: string } | { failed: string } | null;
 let workers: FakeWorker[] = [];
 let replies: Record<string, (m: Message) => Reply> = {};
@@ -67,6 +78,7 @@ async function ready() {
 }
 
 beforeEach(() => {
+  stubLayout();
   workers = [];
   replies = {
     read: () => ({ answer: { rows: 900, columns: COLUMNS } }),
@@ -126,7 +138,7 @@ describe("the choices", () => {
     fireEvent.click(box("note"));
     fireEvent.click(box("cancel date"));
     press("Train the model");
-    await screen.findByText(/Contact 300 of 712/);
+    await screen.findByText(/Contact 300 of 1,000/);
     expect(asked("check")[0]).toMatchObject({ target: "Status", left: "cancelled", columns: ["note", "visits"] });
     expect(asked("train")[0]).toMatchObject({ value: 200, offerCost: 10, saveRate: 0.3 });
   });
@@ -244,14 +256,126 @@ describe("when it goes wrong", () => {
   });
 });
 
-it("an old result never stays beside changed choices", async () => {
+/** Everything on the page as text, without the parts of the form. */
+const text = () => document.body.textContent!.replace(/\s+/g, " ");
+async function trained(result: object = RESULT) {
+  replies.train = () => ({ answer: result });
   await ready();
   fill();
   press("Train the model");
-  await screen.findByText(/Contact 300 of 712/);
-  expect(screen.getByText(/Expected profit 12,346/)).toBeTruthy();
-  type(/Cost of one/, "11");
-  expect(screen.queryByText(/Contact 300/)).toBeNull();
+  await screen.findByRole("heading", { name: "Result" });
+}
+
+describe("the result", () => {
+  it("is worked out from the predictions, with the range of the training", async () => {
+    await trained();
+    // 150 leavers x 30% x 200, less 300 offers at 10; everybody: 164 x 60 - 10,000.
+    expect(text()).toContain("Contact 300 of 1,000 customers.Expected profit 6,000, likely between 4,321 and 7,654. Contacting everybody would lose 160.");
+  });
+
+  it("follows new amounts without new training, and then has its own range", async () => {
+    await trained();
+    type(/Cost of one/, "20");
+    expect(text()).toContain("Contact 300 of 1,000 customers.Expected profit 3,000, likely between");
+    expect(text()).not.toContain("4,321");
+    expect(screen.getByText("Cost of one offer", { selector: "dt" }).nextSibling!.textContent).toBe("20");
+    expect(asked("train")).toHaveLength(1);
+    type(/Cost of one/, "10");
+    expect(text()).toContain("4,321");
+  });
+
+  it("is withdrawn while an amount cannot be used, and typing keeps the focus", async () => {
+    await trained();
+    const cost = screen.getByLabelText(/Cost of one/);
+    cost.focus();
+    type(/Cost of one/, "");
+    expect(screen.queryByRole("heading", { name: "Result" })).toBeNull();
+    type(/Cost of one/, "12");
+    expect(screen.getByRole("heading", { name: "Result" })).toBeTruthy();
+    expect(document.activeElement).toBe(cost);
+  });
+
+  it("is withdrawn when a column changes", async () => {
+    await trained();
+    fireEvent.click(screen.getByRole("checkbox", { name: "visits" }));
+    expect(screen.queryByRole("heading", { name: "Result" })).toBeNull();
+  });
+
+  it("never comes from training on choices that changed meanwhile", async () => {
+    replies.train = () => null;
+    await ready();
+    fill();
+    press("Train the model");
+    await screen.findByText("Training the second model.");
+    fireEvent.click(screen.getByRole("checkbox", { name: "visits" }));
+    expect(workers[0].terminate).toHaveBeenCalled();
+    const { id } = asked("train")[0];
+    await act(async () => workers[0].onmessage?.({ data: { id, answer: RESULT } }));
+    await settle();
+    expect(screen.queryByRole("heading", { name: "Result" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  });
+
+  it("uses the visitor's words, not those of the sample data", async () => {
+    await trained();
+    expect(text()).not.toMatch(/telecom|IBM|\$|Copy link|NaN|undefined/);
+    // The sample data has a column of this name, with a label of its own.
+    expect(screen.getByText("tenure")).toBeTruthy();
+    expect(screen.queryByText("Months as a customer")).toBeNull();
+  });
+
+  it("says what it rests on, for a printed page without the form", async () => {
+    await trained();
+    const basis = screen.getByRole("heading", { name: "What this is based on" }).closest("section")!.textContent!;
+    for (const part of ["members.csv", "“cancelled” in “Status”", "200", "30.0%", "890 of 900 rows", "visits; cancel date"]) expect(basis).toContain(part);
+    expect(screen.getByLabelText(/CSV file/).closest(".print\\:hidden")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Result" }).closest(".print\\:hidden")).toBeNull();
+  });
+
+  it("states its limits", async () => {
+    await trained();
+    expect(text()).toContain("assumes that 30% of offers work");
+    expect(text()).toContain("as they were before they left");
+    expect(text()).toContain("The model is not saved");
+    expect(text()).toContain("The other 250 were set aside");
+    expect(text()).toContain("With fewer than 2,000 customers these two figures can be off by a lot");
+  });
+
+  it("leaves out the small-file warning for a large file", async () => {
+    replies.check = () => ({ answer: { ...REPORT, used: 2000 } });
+    await trained();
+    expect(text()).not.toContain("can be off by a lot");
+  });
+
+  it("says so when a decision tree has no drivers", async () => {
+    await trained({ ...RESULT, model: "Decision Tree", drivers: null });
+    expect(text()).toContain("Not available for a decision tree");
+  });
+
+  it("warns when it should not be acted on", async () => {
+    await trained({ ...RESULT, decision: { interval: [-50, 9000] }, reliability: { ...RESULT.reliability, max_gap: 0.2 } });
+    expect(text()).toContain("The range includes a loss");
+    expect(text()).toContain("off by up to 20.0%");
+    cleanup();
+    // Of the 300 contacted only 10 left: the offers cost more than they bring.
+    await trained({ ...RESULT, validation: { ...VALIDATION, y_true: VALIDATION.y_true.map((_, i) => (i < 10 ? 1 : 0)) } });
+    expect(text()).toContain("Do not act on it");
+    cleanup();
+    // Everybody left, so an offer pays for everybody.
+    await trained({ ...RESULT, validation: { ...VALIDATION, y_true: VALIDATION.y_true.map(() => 1) } });
+    expect(text()).toContain("you do not need a model");
+  });
+
+  it("can be to contact nobody", async () => {
+    await trained();
+    expect(text()).not.toMatch(/Do not act on it|do not need a model|includes a loss|off by up to/);
+    type(/Cost of one/, "61");
+    expect(text()).toContain("Contact nobody.An offer costs 61 and is expected to bring back at most 60");
+  });
+});
+
+it("plain amounts keep cents only while they matter", () => {
+  expect([0.4, 12, 99.5, 1234.56, -3.25, -0.001, 0].map(plainAmount)).toEqual(["0.40", "12", "99.50", "1,235", "-3.25", "0", "0"]);
 });
 
 it("leaving the page stops the work, and nothing is ever requested by the page itself", async () => {
