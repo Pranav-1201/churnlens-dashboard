@@ -132,21 +132,11 @@ thread.
 
 ---
 
-## 5. Still open (not done in this phase)
+## 5. Limits that remain
 
-- Docker build/boot: **verified in CI** (PR #3, run 36028099260, `docker`
-  job, 1m34s — both images build, `/health` responds with a real
-  `app_git_commit`, frontend serves its static build). Still no
-  verification from a machine that can run Docker *directly* (none
-  available this session) — re-verify there when one is available; a CI
-  pass is real evidence but not identical to a local run.
-- The CatBoost Linux question: **resolved for the tested repro pattern**
-  (see section 3) — did not deadlock. Not proven equivalent to the real
-  Telco dataset under production load.
-- Multi-worker/multi-replica serving (see section 3) -- needs a real job
-  queue.
-- TLS/reverse proxy, secrets management for CHURNLENS_API_KEY, and actual
-  hosting target (not decided here -- infra-specific).
+- More than one worker or replica needs a real job queue (section 3).
+- The images are built and started in CI only; they were never run on the development machine, which has no Docker.
+- The live hosts, their settings and their monitoring are described in `docs/LAUNCH.md`.
 
 ---
 
@@ -169,10 +159,10 @@ Every environment variable the code reads (checked in source 2026-09-29):
 | `VITE_API_BASE_URL` | `src/services/api.ts` | API base URL, baked into the frontend bundle at build time (default `http://localhost:8000`). |
 | `VITE_API_URL` | `src/services/api.ts` | Alias read before `VITE_API_BASE_URL`; normally unset. |
 
-There is no `.env.example` file yet: the tool that wrote this was blocked from creating one. Copy the table into a `.env` (git-ignored) as needed.
+There is no `.env.example` file. Copy the names you need from the table into a `.env` file, which git ignores.
 
 **Public address.** Build the website with `--build-arg SITE_URL=https://<your site>` (or the environment variable `SITE_URL` for `npm run build`) to add canonical links and `sitemap.xml`. On a host other than the Caddy image, check that `/decide` answers with `decide.html` and that an unknown address answers with `404.html` (DEC-025).
 
 **Production mode (Phase B).** Set `CHURNLENS_ENV=production` and `CORS_ORIGINS=https://<your frontend origin>`. The API then serves only: `/predict`, `/health` (503 when the model artifact cannot load, so monitors see a broken model), `/livez`, and the chart endpoints, which read `models/results_snapshot.json`. That snapshot is a committed copy of a full pipeline run; its final evaluation matches the deployed artifact exactly (model, threshold, test costs, ROC-AUC and confusion matrix were compared on 2026-09-29). A newer `models/last_run.json`, if present, takes precedence; a read-only deployment never writes it. Regenerate the snapshot after every retrain (run the pipeline, then copy `models/last_run.json` to `models/results_snapshot.json`) or the dashboard will describe the old model.
 
-CI now also runs a `frontend` job (lint of `src`, type check with a compiled-file count, unit tests, production build) and an informational `audit` job. On 2026-09-29 `npm audit` reported 21 advisories (1 critical in `vitest`, 10 high, including the runtime dependency `axios`); most have a fix available. `pip-audit -r requirements.txt` (CI run on the same day) found 74 known vulnerabilities in 8 packages: pillow 12.1.1 (35), starlette 0.37.2 (14), python-multipart 0.0.9 (14), ujson (4), python-dotenv (2), idna (2), anyio (2), click (1). Fixing them means upgrading FastAPI and its dependencies, which can change pydantic and the pickled artifact's environment, so it is a separate dependency-refresh PR with a full test run. Until then the audit job stays informational. Update 2026-12-27: that refresh is done (PR #28 and #45). `npm audit` reports 0, `pip-audit` 2 (lightgbm 4.6.0 and pillow 13.0.0, no fix listed), so the job is still red and still informational. Dependabot is configured (`.github/dependabot.yml`) but ignores the scikit-learn, catboost, xgboost, lightgbm, numpy and pandas pins, because `models/churn_model.pkl` was trained with them.
+**Dependency advisories.** The CI job `audit` runs `npm audit` (high and above) and `pip-audit` on `requirements.txt`. It is not required for merging, but a red result means an advisory nobody has looked at. The first run, on 2026-09-29, reported 21 for npm and 74 for Python; since 2026-12-28 none is open except two without a fixed version, which `ci.yml` names with the reason (DEC-032). When a fixed version exists, update the package and delete its line. lightgbm is also bound to the model file: update it only with a new training run.

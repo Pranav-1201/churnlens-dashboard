@@ -6,11 +6,13 @@ Evidence tags: RAN = measured during the audit, SRC = read in source during the 
 
 ## Where the project stands
 
-ChurnLens has a sound model pipeline and an interface that is not yet a product. Audit score: 5.6 out of 10.
+**Built and live (2026-12-28).** Every phase below is done, Stage 2 included. The website and the API are deployed by every merge ([record](LAUNCH.md)). What is left is listed under "Not yet verified" and "Open with the maintainer". The rest of this section is the starting point of November 2026.
+
+ChurnLens had a sound model pipeline and an interface that was not yet a product. Audit score: 5.6 out of 10.
 
 Strengths: model and threshold are chosen on out-of-fold predictions, training and serving share one pipeline object, the cost curves are real, and the backend suite runs in CI (114 tests passed on the Phase C branch, RAN).
 
-Phases A (CI foundation), B (deploy blockers), C (honesty fixes) and 1 (production shows the product, PR #18) are merged. Phase 2 (remaining honesty) was finished on 2026-12-23 (PR #21). Row 2b was built the same day (PR #22). Phase 3 has its rate limiting and response hardening (DEC-020); the website and the API are live since 2026-12-24 and are deployed by every merge ([record](LAUNCH.md)). Phase 4 was built the same day (PR #24, PR #25 and the switch-over, PR #26). Phase 5 was built on 2026-12-24 (PR #30, accessibility check in PR #38). Phase 6 is built except for the résumé link and visitor statistics (DEC-025). Phase 7 has its load test, uptime monitor, rollback drill and [launch checklist](LAUNCH.md); the open items are listed there. Phase 8 has its trial and a [proposed plan](STAGE2_PLAN.md), which waits for the maintainer.
+Phases A (CI foundation), B (deploy blockers), C (honesty fixes) and 1 (production shows the product, PR #18) are merged. Phase 2 (remaining honesty) was finished on 2026-12-23 (PR #21). Row 2b was built the same day (PR #22). Phase 3 has its rate limiting and response hardening (DEC-020); the website and the API are live since 2026-12-24 and are deployed by every merge ([record](LAUNCH.md)). Phase 4 was built the same day (PR #24, PR #25 and the switch-over, PR #26). Phase 5 was built on 2026-12-24 (PR #30, accessibility check in PR #38). Phase 6 is built except for the résumé link and visitor statistics (DEC-025). Phase 7 has its load test, uptime monitor, rollback drill and [launch checklist](LAUNCH.md); the open items are listed there. Phase 8 was built from 2026-12-24 to 2026-12-28 after an [approved plan](STAGE2_PLAN.md) (PR #33, #49, #51, #52 and #53).
 
 What held it back in November (all five are fixed):
 
@@ -55,8 +57,8 @@ One pull request per plan row. Suite green at every checkpoint, quoting counts. 
 
 ## Not yet verified
 
-Training in a phone's browser.
+Training in an iPhone's browser. An Android phone passed on 2026-12-27 (16 to 23 seconds). A file near the 5 MB limit for phones has not been tried on one.
 
 ## Open with the maintainer
 
-Nothing blocking. The contact is an email address, added with the About page in Phase 6. The dataset's terms are recorded in `data/README.md` (DEC-017).
+Nothing blocking: the phone tests above, and a résumé without a phone number for the About page. The contact is an email address, added with the About page in Phase 6. The dataset's terms are recorded in `data/README.md` (DEC-017).

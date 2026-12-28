@@ -1,6 +1,6 @@
 # ChurnLens — Architecture (the map, not the detail)
 
-Last verified against the code: 2026-12-24 (branch `phase-5/redesign`). If you change a module boundary, update this file in the same PR.
+Last verified against the code: 2026-12-28 (branch `final-pass`). If you change a module boundary, update this file in the same PR.
 
 ## Shape of the system
 
@@ -36,7 +36,10 @@ Two very different workloads share one process:
 | `inference.py` | Single-customer prediction and SHAP over the loaded artifact. |
 | `schemas.py` | `CustomerInput` (Literal-typed enums), `validate_training_frame`. |
 | `jobs.py` | In-memory job tracker (max 50 jobs). |
-| `auth.py` | Optional `X-API-Key` dependency (`CHURNLENS_API_KEY`). |
+| `auth.py` | Optional `X-API-Key` dependency (`CHURNLENS_API_KEY`); refuses training and uploads on a read-only deployment. |
+| `settings.py` | Reads the environment variables listed in `DEPLOYMENT.md`, section 6. |
+| `guard.py` | Request limit, body size cap and safety headers (DEC-020). |
+| `own_data.py` | Stage 2: reads, checks and trains on any company's file. Runs in the visitor's browser (DEC-029). |
 
 Other backend scripts: `train.py` (produces the artifact), `seed_demo_run.py` (warm-start seeding, fast models only), `export_ann_history.py` (the only `torch` importer), `export_decision_parity.py` (reference values for the browser), `diagnostics/catboost_thread_check.py`.
 
@@ -59,7 +62,7 @@ The look is described in `docs/DESIGN.md`. `src/data/ann_history.json` and the O
 
 ## Deployment artifacts
 
-`backend/Dockerfile` (python:3.11-slim, non-root, `--workers 1`), `Dockerfile.frontend` (Vite build served by Caddy), `docker-compose.yml`, `.github/workflows/ci.yml` (jobs: `test`, `frontend`, `docker`, `catboost-thread-check`, `e2e`, informational `audit`, weekly `slow`).
+`backend/Dockerfile` (python:3.11-slim, non-root, `--workers 1`), `Dockerfile.frontend` (Vite build served by Caddy), `docker-compose.yml`, `.github/workflows/ci.yml` (jobs: `test`, `frontend`, `docker`, `catboost-thread-check`, `e2e`, `audit` (not required), weekly `slow`).
 
 ## Invariants worth protecting
 

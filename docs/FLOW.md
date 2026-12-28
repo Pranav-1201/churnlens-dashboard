@@ -1,6 +1,6 @@
 # ChurnLens — Execution flow (how a request actually travels)
 
-Last verified against the code: 2026-12-23 (branch `phase-4/switch`). Use this to find which files a change touches.
+Last verified against the code: 2026-12-28 (branch `final-pass`). Use this to find which files a change touches.
 
 ## 1. `POST /predict` (the hot path, ~70 ms warm)
 

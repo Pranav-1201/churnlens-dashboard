@@ -1,8 +1,12 @@
 # 📉 ChurnLens: which customers are worth a retention offer?
 
-![Python](https://img.shields.io/badge/Python-3.10-blue)
+![Python](https://img.shields.io/badge/Python-3.11-blue)
 ![ML](https://img.shields.io/badge/Machine%20Learning-End%20to%20End-green)
-![Status](https://img.shields.io/badge/Project-MVP-blue)
+![Status](https://img.shields.io/badge/Project-Live-blue)
+
+---
+
+**Live site: [churnlens.pages.dev](https://churnlens.pages.dev)**
 
 ---
 
@@ -13,6 +17,9 @@ decision: **whom to contact with a retention offer, and what that is expected to
 
 A website shows the result for any customer value, offer cost and offer success rate. Every figure
 comes from the pipeline's recorded results, or is recomputed from its recorded predictions.
+
+On the page "Your data" a company can use its own CSV of past customers. The model is trained in the
+browser, so the file never leaves the computer.
 
 ---
 
@@ -200,14 +207,14 @@ construction (Phase 1).
 - **Docker (recommended)** — see `DEPLOYMENT.md` for `docker compose up`,
   individual image builds, the single-worker constraint, API-key auth, and
   observability (`/health` fields, request logging) added in Phase 6.
-- **Local dev** — see `HANDOFF.md` §1 for the exact venv Python path, test
+- **Local dev** — see `HANDOFF.md` §2 for the exact venv Python path, test
   commands, and how to run the API/frontend dev servers directly.
 
 ## ⚙️ Installation & Setup
 
 ```bash
-git clone https://github.com/your-username/churn-prediction.git
-cd churn-prediction
+git clone https://github.com/Pranav-1201/churnlens-dashboard.git
+cd churnlens-dashboard
 python -m venv venv
 ```
 
