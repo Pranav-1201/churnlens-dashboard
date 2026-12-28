@@ -1,6 +1,6 @@
 # Stage 2 plan: bring your own data
 
-Status: **approved by the maintainer on 2026-12-27**, with all four decisions as recommended (DEC-028). PR 0, the phone check, passed. PR 1, the engine, is merged. PR 2, choosing a file, is merged. PR 3, the results and the menu entry, is merged (DEC-030). PR 4 adds the contact list (DEC-031) and completes the plan; an iPhone test is still open. (Model: `claude-opus-5-6`.)
+Status: **approved by the maintainer on 2026-12-27**, with all four decisions as recommended (DEC-028). PR 0, the phone check, passed. PR 1, the engine, is merged. PR 2, choosing a file, is merged. PR 3, the results and the menu entry, is merged (DEC-030). PR 4, the contact list, is merged (DEC-031) and completes the plan. An iPhone test is still open. (Model: `claude-opus-5-6`.)
 
 ## What a visitor gets
 

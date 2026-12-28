@@ -8,12 +8,15 @@ on:
   schedule:
     - cron: "0 6 * * 1" # weekly Monday 06:00 UTC — slow end-to-end train test
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
         with:
@@ -31,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'schedule'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
         with:
@@ -49,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build backend image
         run: docker build -f backend/Dockerfile --build-arg GIT_SHA=${GITHUB_SHA::7} -t churnlens-backend:ci .
@@ -86,6 +89,7 @@ jobs:
           check() { curl -s "http://localhost:8080$1" | grep -q "$2" || { echo "$1 does not contain: $2"; exit 1; }; }
           check / "Which customers are worth a retention offer?</h1>"
           check /decide "Decide who to contact</h1>"
+          check /your-data "Your data</h1>"
           check /customer "Check one customer</h1>"
           check /evidence "Why the answer can be trusted</h1>"
           check /method "Data and method</h1>"
@@ -113,7 +117,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
         with:
@@ -134,7 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
         with:
@@ -145,8 +149,7 @@ jobs:
         run: npm ci
 
       - name: Lint first-party sources
-        # Scoped to src/: a root-level lint also walks vendored directories.
-        run: npx eslint src
+        run: npx eslint src e2e
 
       - name: Type check (and prove it compiled real files)
         run: |
@@ -155,6 +158,9 @@ jobs:
           tracked=$(git ls-files "src/*.ts" "src/*.tsx" | wc -l)
           echo "first-party files compiled: $n of $tracked"
           test "$n" -gt 0 && test "$n" -eq "$tracked"
+
+      - name: Type check the build settings
+        run: npx tsc -p tsconfig.node.json --noEmit
 
       - name: Unit tests
         run: npm run test
@@ -178,7 +184,7 @@ jobs:
     runs-on: ubuntu-24.04
     if: github.event_name != 'schedule'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
         with:
@@ -216,20 +222,19 @@ jobs:
 
       - name: Keep the page pictures and any failure evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-results
           path: test-results/
           if-no-files-found: ignore
 
   audit:
-    # Roadmap C2. Informational for now: the first run found high/critical advisories that need
-    # triage (see DEPLOYMENT.md, section 6). Remove continue-on-error once they are resolved.
+    # Roadmap C2, DEC-032. Not a required check: an advisory can be published on any day, and must
+    # not stop an unrelated change. Red means something new that nobody has looked at yet.
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule'
-    continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
         with:
@@ -246,4 +251,8 @@ jobs:
         if: always()
         run: |
           python -m pip install pip-audit
-          pip-audit -r requirements.txt
+          # Looked at on 2026-12-28 (DEC-032). Neither has a fixed version. Remove a line when one exists.
+          # CVE-2026-92786, lightgbm: needs a prepared LightGBM model file. We load only our own artifact.
+          # CVE-2026-137940, pillow: needs a prepared picture. It is only here for catboost's plots, and
+          # no code of this project opens a picture.
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-92786 --ignore-vuln CVE-2026-137940

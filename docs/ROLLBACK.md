@@ -1,6 +1,6 @@
 # Rollback — the way back out
 
-Last known-good: `main` at `db56aec9` (merge of PR #45, live on both hosts on 2026-12-27). The rollback of the API was drilled on 2026-12-24: 51 seconds. The website's was drilled on 2026-12-27: 7 seconds (section 4).
+Last known-good: `main` at `805ede1f` (merge of PR #53, live on both hosts on 2026-12-28). The rollback of the API was drilled on 2026-12-24: 51 seconds. The website's was drilled on 2026-12-27: 7 seconds (section 4).
 
 ## 1. Undo a merged PR (code)
 ```

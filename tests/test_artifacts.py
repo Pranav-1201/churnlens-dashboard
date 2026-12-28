@@ -101,6 +101,18 @@ def test_load_artifact_serves_from_cache_after_the_first_load(backend_dir):
     assert artifacts.load_artifact() == first
 
 
+def test_a_request_during_the_first_load_never_sees_half_an_artifact(backend_dir, monkeypatch):
+    """load_artifact takes "pipeline" as the sign that the cache is complete."""
+    class Watched(dict):
+        def __setitem__(self, key, value):
+            assert key != "pipeline" or {"threshold", "metadata"} <= self.keys()
+            super().__setitem__(key, value)
+
+    monkeypatch.setattr(artifacts, "_cache", Watched())
+    artifacts.save_artifact(str(backend_dir / "models" / "churn_model.pkl"), {"stub": 7}, 0.2, {"n": 1})
+    assert artifacts.load_artifact() == ({"stub": 7}, 0.2, {"n": 1})
+
+
 def test_clear_cache_forces_a_reload_from_disk(backend_dir):
     path = backend_dir / "models" / "churn_model.pkl"
     artifacts.save_artifact(str(path), {"stub": 6}, 0.3, {})

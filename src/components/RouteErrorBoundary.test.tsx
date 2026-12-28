@@ -3,8 +3,10 @@
  * app: the boundary shows a recovery action, and moving to another route clears it.
  */
 import { fireEvent, render, screen } from "@testing-library/react";
+import { Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { lazyPage } from "../lib/pages";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 
 let shouldThrow = true;
@@ -22,6 +24,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("RouteErrorBoundary", () => {
@@ -58,6 +61,27 @@ describe("RouteErrorBoundary", () => {
     shouldThrow = false;
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(screen.getByText("page content")).toBeTruthy();
+  });
+
+  it("loads the site again when the file of a page is gone, as after a new version", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload });
+    const Gone = lazyPage(() => Promise.reject(new TypeError("Failed to fetch dynamically imported module")));
+    render(
+      <RouteErrorBoundary resetKey="/a">
+        <Suspense fallback="Loading"><Gone /></Suspense>
+      </RouteErrorBoundary>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /try again/i }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("does not load the site again for a mistake while drawing", () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload });
+    render(<RouteErrorBoundary resetKey="/a"><Bomb /></RouteErrorBoundary>);
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("clears the error when the route changes", () => {

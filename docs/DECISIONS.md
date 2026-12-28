@@ -76,7 +76,7 @@ Evidence: four deliberately wrong ports (`>` for `>=`, naive rounding, rounded c
 Known limit: the snapshot stores predictions rounded to 6 decimals but its shipped curve was computed before rounding, so one point (threshold 0.33) differs by one false alarm. The API has the same difference. Compute both from the same values at the Phase 4 retrain. After any retrain, run the export script again.
 Update (DEC-023): the cost curves are gone. The same guard now covers the profit model: `src/lib/decision.ts`, `backend/export_decision_parity.py`, `tests/fixtures/decision_parity.json`.
 
-**DEC-020 — The API limits requests and body size itself, in one small middleware without a new dependency** (2026-12-23, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+**DEC-020 — The API limits requests and body size itself, in one small middleware without a new dependency** (2026-12-23, recorded by `claude-opus-5-6`). Accepted (PR #23).
 Why: the API will run on a free instance with little memory. FastAPI reads a request body before it checks read-only mode or the API key, so a large request could exhaust memory even where uploads are refused.
 How: `churn_intel/guard.py` answers 429 over 120 requests per client per minute in production, answers 413 for bodies over 64 kB on a read-only API, and sets safety headers. Counters are per process, which fits the single worker. `X-Forwarded-For` is believed only for the number of proxies named in `CHURNLENS_TRUSTED_PROXIES`.
 Not decided here: that number for the chosen host (measure it on the preview), and a Content-Security-Policy for the static site, which depends on the API's address.
@@ -104,7 +104,7 @@ Also changed: explanations are summed over the one-hot columns of each feature, 
 How the files were made: all seven models were validated in one full run at commit `09220c43`. The report format changed after that run and the machine had too little free memory for a second one, so the selected model alone was refitted with the final code. Its predictions, calibration, decision and test figures were equal to the full run's in every recorded digit, and the other six rows of the comparison come from that run. `python backend/train.py --repeats 5` repeats the whole thing.
 Rollback: revert the switch-over merge. The artifact, the results, the parity file and the README belong together.
 
-**DEC-024 — Six pages built around one decision replace the 23-page dashboard** (2026-12-24, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+**DEC-024 — Six pages built around one decision replace the 23-page dashboard** (2026-12-24, recorded by `claude-opus-5-6`). Accepted (PR #30).
 Why: the 23 pages followed the notebook's steps, so a visitor had to assemble the answer. The pages were also wider than a phone's screen: the layout test failed on all three sampled pages at 320, 375 and 768 px.
 How: Home, Decide and Customer answer "which customers are worth a retention offer?"; Evidence, Data and method, and About show why to believe it. The inputs live in the address, so a link shows the same answer. Old addresses redirect. The rules for the look are in `docs/DESIGN.md`.
 The profit range: a visitor's own inputs get a normal-approximation range (`profit_range`), because a bootstrap in the browser would be slow. At the shipped inputs it gives 164,762 to 189,574, against the recorded bootstrap 164,917 to 190,217. The recorded one is shown only for unchanged inputs.
@@ -112,7 +112,7 @@ Removed: the component library, the chart pages, `bun.lock` and 38 packages. The
 Not done: the roadmap asks for an automated accessibility check with zero serious violations. The tests cover contrast, headings, accessible names and keyboard use of the menu. A general checker (axe) is not installed.
 Rollback: revert the pull request's merge. No data, model or API changes with it, apart from the new function in `decision.py`.
 
-**DEC-025 — Public pages are written as HTML at build time, without a new package** (2026-12-24, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+**DEC-025 — Public pages are written as HTML at build time, without a new package** (2026-12-24, recorded by `claude-opus-5-6`). Accepted (PR #31).
 Why: the built site was one empty page. Search engines, link previews and visitors on a slow connection saw nothing until the script and the results had loaded.
 How: `npm run build` makes a second, server-side build of the same pages, and `scripts/prerender.mjs` writes one HTML file per public address with its own title and description, both taken from the page itself. In the browser, `src/main.tsx` loads the results and the page's script first and then replaces the HTML in one step. React's hydration is not used: the HTML holds the starting inputs, while a shared link can carry others, and hydration requires the two to be equal.
 Shared links: `public/start.js` runs before the first paint. It sets the theme. For a link with its own inputs it shows "Working out the answer for this link" in place of the page, so nobody reads the answer to other inputs. Inputs and buttons in the HTML are off until the app takes over, because it replaces them and would lose what was typed. Links work throughout.
@@ -120,14 +120,14 @@ Other addresses: `404.html` is an empty page in which the app redirects an old a
 Public address: the build argument `SITE_URL` adds canonical links, a preview picture (`public/preview.png`) and a sitemap. Without it they are left out.
 Not done: contact details on the About page (waiting for the LinkedIn and résumé addresses) and visitor statistics (they need an account at a provider, and the privacy page would have to change with them).
 
-**DEC-026 — The Content-Security-Policy is part of the HTML, not a header of the host** (2026-12-24, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+**DEC-026 — The Content-Security-Policy is part of the HTML, not a header of the host** (2026-12-24, recorded by `claude-opus-5-6`). Accepted (PR #36).
 Why: a header set at the host is not seen by the browser tests, and each host needs its own copy. `scripts/prerender.mjs` writes the policy into every page as a `meta` tag, so the existing tests, which fail on any console error, check it on all pages.
 What it allows: the site's own scripts, styles, pictures and fonts, and connections to the site and the scoring service. Inline scripts are refused. Inline `style` attributes are allowed, because the bars in the HTML have their widths there.
 Limit: a `meta` policy cannot forbid framing, so `X-Frame-Options: DENY` stays a header (`Caddyfile`, and `public/_headers` for Cloudflare Pages).
 Consequence: the scoring service's address is fixed when the site is built, as it already was for the script.
 Rollback: revert the pull request's merge.
 
-**DEC-027 — Vite 8 without a React plugin, Vitest 5, jsdom 31, Node 22 in CI** (2026-12-27, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+**DEC-027 — Vite 8 without a React plugin, Vitest 5, jsdom 31, Node 22 in CI** (2026-12-27, recorded by `claude-opus-5-6`). Accepted (PR #45).
 Why: all 7 open npm advisories (3 critical, 2 high) were in the old build and test tools, and Vitest 5 needs Node 22. `npm audit` now reports none. No package that reaches a visitor changed.
 React plugin: Vite 8 compiles React files itself. The current SWC plugin needs a native file that Windows Application Control blocks on the development machine, so the plugin was removed. Cost: in `npm run dev` a change reloads the page instead of swapping the component in place. `@vitejs/plugin-react` would bring that back, as a new development package.
 Old phones: Vite 8 builds for iOS 16.4 and later by default. `build.target` keeps the list Vite 5 used.
@@ -139,14 +139,14 @@ Why: one implementation in Python serves the server and the browser, and the vis
 Cost: about 32 MB to download, once. The full plan is in `docs/STAGE2_PLAN.md`.
 Also decided: Cloudflare Pages builds with Node 22 instead of 20, for production and previews.
 
-**DEC-029 — The Stage 2 engine: one Python module, one worker with its own policy** (2026-12-27, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+**DEC-029 — The Stage 2 engine: one Python module, one worker with its own policy** (2026-12-27, recorded by `claude-opus-5-6`). Accepted (PR #49).
 How: `churn_intel/own_data.py` reads and checks any customer file and reuses the validation, calibration, model choice and profit rule. `public/own-data-worker.js` runs it with Pyodide. `scripts/python-files.mjs` puts Python into `dist/python` at build time; every file is checked against a checksum.
 Why a plain file in `public/`: a worker follows the policy sent with its own file, so it needs a fixed address for its header. The policy allows WebAssembly and connections to our own site only; a browser test proves that the worker cannot reach the scoring service. `public/_headers` is the source: `vite preview` reads it, and CI compares the Caddy image with it.
 Choices: a column is a number only if every filled cell is one. Every value other than the chosen one counts as "stayed", and the answer lists those values. A column is suspicious if it alone reaches a ROC-AUC above 0.95 on customers it was not fitted on.
 Cost: each build downloads 27 MB and the site grows by about 40 MB of files, which a visitor loads only when the worker starts. No page starts it yet.
 Rollback: revert the pull request's merge.
 
-**DEC-030 — The page "Your data": devices, amounts and wording** (2026-12-27, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+**DEC-030 — The page "Your data": devices, amounts and wording** (2026-12-27, recorded by `claude-opus-5-6`). Accepted (PR #51 and #52).
 Devices: iPhones and iPads are told to use a computer until one has passed the phone check. Phones may use files up to 5 MB, computers up to 20 MB. No phone has shown 5 MB yet.
 Amounts: the model does not depend on them, so the page works out new amounts itself with `src/lib/decision.ts`, which is checked against Python (DEC-011). The range from the training is shown only for the amounts of the training. Changing the file, the value that means "left" or a column withdraws the result and stops a running training.
 Not in the address: the amounts, the choices and the result. There is no "Copy link", because a link could not show the result.
@@ -154,10 +154,23 @@ Who reads the file: the worker, whose policy allows this site only. The page pas
 Wording: amounts have no currency symbol, columns keep the visitor's names, and headings claim nothing about the result. The page warns if the choice earns nothing, if the range includes a loss, if contacting everybody earns as much, and if the largest reliability gap is above 10%. The 10% is a judgement: samples of 500 customers had gaps of 9% to 11%.
 Rollback: revert the pull request's merge.
 
-**DEC-031 — The contact list for current customers** (2026-12-28, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+**DEC-031 — The contact list for current customers** (2026-12-28, recorded by `claude-opus-5-6`). Accepted (PR #53).
 Model: the one that was checked, with its calibration. It is not trained again on all customers, because the check would then describe another model. It lives in the worker's memory until the page is closed.
 Columns: the second file needs every column the model uses. The training decides what is a number and which values are known; "known" means known to the fitted model, not present somewhere in the first file. The page reports unknown values, new gaps and numbers outside the range of the training, per column, and still gives a probability.
 Who is on it: everyone from the same line as the decision shown, so it follows new amounts. Rows whose "who left" column says "left" are skipped and counted. If the choice earns nothing on past customers, there is no list.
 The file: written by the worker and handed over closed. All columns of the visitor's file, the most likely to leave first, in the separator of that file. A cell or column name that a spreadsheet would run as a formula gets an apostrophe in front, also after a separator inside the cell, because a spreadsheet in another country may split the file there. Plain numbers with a sign stay as they are.
 Known limit: current customers who were also in the first file are scored by a model that has seen them. The page shows no expected profit for the list.
+Rollback: revert the pull request's merge.
+
+**DEC-032 — Known advisories are named in the audit check, and what the final pass changed** (2026-12-28, recorded by `claude-opus-5-6`). Accepted (PR #54).
+Audit: the check was red for two advisories without a fixed version, so nobody could see a third. Both are now named in `ci.yml` with the reason, and the check fails on anything else. It is still not required for merging, because an advisory can appear on any day.
+- `lightgbm` 4.6.0, CVE-2026-92786: needs a prepared LightGBM model file. The project loads only the artifact it trained itself, which is a logistic regression.
+- `pillow` 13.0.0, CVE-2026-137940: needs a prepared picture. The package is only there because catboost can draw plots, and no code here opens a picture.
+Changed after reading everything, each with a test that was seen failing:
+- `/predict` answered 500 to Infinity, NaN or half a character, because the refusal repeated the value and could not be written as JSON. Refusals now hold `type`, `loc` and `msg` only, and both charges end at 100,000, the limit the website already named.
+- "Your data": a row with more filled cells than the header has names lost the extra cells without a word. 12,50 in a comma file became 12, and every later column moved. The file is now refused with the row and the remedy. Two columns with exactly the same name are refused as intended; pandas had renamed the second.
+- "Try again" on a page whose file is gone, as after a new version, now loads the site again. React remembers the failure, so drawing again never helped.
+- Pages are printed in the light colours also from the dark theme.
+- The artifact cache is marked complete last, so requests during the first load cannot see half of it. Training files with any answer other than Yes or No are refused, because the cleaning step would drop those rows.
+Looked at and left: `/metrics`, `/eda` and `/shap*` are used by no page, but they are read-only and documented. A CSV that starts with Excel's `sep=;` line is read with that line as its header; the visitor sees it in the column list.
 Rollback: revert the pull request's merge.

@@ -72,6 +72,26 @@ def test_predict_endpoint_rejects_bad_categorical():
     assert resp.status_code == 422
 
 
+@pytest.mark.parametrize("body, status", [
+    ('{"MonthlyCharges": Infinity}', 422),
+    ('{"TotalCharges": 1e400}', 422),
+    ('{"MonthlyCharges": NaN}', 422),
+    ('{"gender": "\\ud800"}', 422),       # half a character: cannot be sent back as text
+    ('{"TotalCharges": 100001}', 422),    # the limit the website names
+    ('{"TotalCharges": 100000}', 200),
+], ids=["infinity", "overflow", "nan", "half-character", "above-limit", "at-limit"])
+def test_values_no_customer_has_get_an_answer_and_not_a_server_error(body, status):
+    from fastapi.testclient import TestClient
+    from main import app
+
+    resp = TestClient(app, raise_server_exceptions=False).post(
+        "/predict", content=body, headers={"Content-Type": "application/json"})
+    assert resp.status_code == status
+    if status == 422:
+        [problem] = resp.json()["detail"]
+        assert problem["loc"][0] == "body" and problem["msg"]
+
+
 # ── validate_training_frame (CSV path) ────────────────────────────────────────
 def _valid_frame() -> pd.DataFrame:
     return pd.DataFrame({
@@ -102,6 +122,13 @@ def test_non_binary_churn_raises():
     df.loc[0, "Churn"] = "Maybe"
     with pytest.raises(ValueError, match="non-binary"):
         validate_training_frame(df)
+
+
+@pytest.mark.parametrize("answers", [[1, 0, 0], ["yes", "no", "no"], ["Yes", "no", "No"], ["yes", None, "no"]])
+def test_answers_that_cleaning_would_drop_are_refused(answers):
+    """clean_data knows Yes and No only, and drops every other row without a word."""
+    with pytest.raises(ValueError, match="Yes or No"):
+        validate_training_frame(_valid_frame().assign(Churn=answers))
 
 
 def test_real_demo_csv_passes():

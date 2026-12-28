@@ -127,6 +127,9 @@ test("a file that cannot be used is refused with the reason, and the next one wo
   const ask = await startWorker(page);
   expect((await ask({ task: "read", csv: "only one column\n1\n" })).refused).toContain("at least two column names");
   expect((await ask({ task: "values", target: "Status" })).failed).toBeTruthy();
+  // The browser has its own version of pandas, which has to notice this as well.
+  expect((await ask({ task: "read", csv: "fee,plan\n12,50,x\n13,75,y\n" })).refused).toContain("more cells");
+  expect(await ask({ task: "read", csv: "fee,plan\n12,x,\n13,y,\n" })).toHaveProperty("answer.rows", 2);
   expect(await ask({ task: "read", csv: gym.csv })).toHaveProperty("answer.rows", 1200);
   expect((await ask({ task: "values", target: "Status" })).answer).toHaveLength(2);
   expect((await ask({ task: "check", target: "Status", left: "gestopt", columns: [] })).refused).toContain("at least one column");
