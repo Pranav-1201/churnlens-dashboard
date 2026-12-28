@@ -19,22 +19,19 @@
     --bar: 188 12% 72%;
   }
 
-  /* On screens only: paper is white, so a page is always printed in the light colours. */
-  @media screen {
-    .dark {
-      color-scheme: dark;
-      --background: 194 28% 8%;
-      --foreground: 180 14% 92%;
-      --card: 194 24% 12%;
-      --muted: 194 18% 18%;
-      --muted-foreground: 188 10% 70%;
-      --border: 192 14% 26%;
-      --input: 190 10% 52%;
-      --primary: 187 55% 62%;
-      --primary-foreground: 194 40% 8%;
-      --risk: 22 88% 66%;
-      --bar: 192 10% 38%;
-    }
+  .dark {
+    color-scheme: dark;
+    --background: 194 28% 8%;
+    --foreground: 180 14% 92%;
+    --card: 194 24% 12%;
+    --muted: 194 18% 18%;
+    --muted-foreground: 188 10% 70%;
+    --border: 192 14% 26%;
+    --input: 190 10% 52%;
+    --primary: 187 55% 62%;
+    --primary-foreground: 194 40% 8%;
+    --risk: 22 88% 66%;
+    --bar: 192 10% 38%;
   }
 
   * {

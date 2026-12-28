@@ -72,34 +72,21 @@ def read_file(content: bytes) -> pd.DataFrame:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = content.decode("cp1252", errors="replace")  # what Excel writes on Windows
-    first = next(iter(text.splitlines()), "")
+    header = next(iter(text.splitlines()), "")
+    counts = {s: len(next(csv.reader([header], delimiter=s), [])) for s in ",;\t|"}
+    separator = max(counts, key=counts.get)
+    if counts[separator] < 2:
+        raise OwnDataError("The first line must hold at least two column names.")
     try:
-        counts = {s: len(next(csv.reader([first], delimiter=s), [])) for s in ",;\t|"}
-        separator = max(counts, key=counts.get)
-        if counts[separator] < 2:
-            raise OwnDataError("The first line must hold at least two column names.")
-        # Read again from the whole text: a quoted name may hold a line break.
-        header = [name.strip() for name in next(csv.reader(io.StringIO(text), delimiter=separator))]
-        # pandas would rename the second one to "name.1" and say nothing.
-        twice = [name for name in header if name and header.count(name) > 1]
-        if twice:
-            raise OwnDataError(f"Two columns are called “{twice[0]}”. Give each column its own name.")
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            df = pd.read_csv(io.StringIO(text), sep=separator, dtype=str, keep_default_na=False,
-                             index_col=False)
-        # pandas drops the cells past the last name. Fine when all are empty (a separator at the
-        # end of each line), but 12,50 in a comma file would become 12 and move every later cell.
-        if any(issubclass(w.category, pd.errors.ParserWarning) for w in caught):
-            for number, row in enumerate(csv.reader(io.StringIO(text), delimiter=separator), 1):
-                if any(cell.strip() for cell in row[len(header):]):
-                    raise OwnDataError(
-                        f"Row {number} has more cells than the first line has names. If numbers are "
-                        "written like 12,50, save the file with semicolons between the columns.")
-    except (pd.errors.ParserError, pd.errors.EmptyDataError, csv.Error) as e:
+        df = pd.read_csv(io.StringIO(text), sep=separator, dtype=str, keep_default_na=False,
+                         index_col=False)
+    except (pd.errors.ParserError, pd.errors.EmptyDataError) as e:
         raise OwnDataError(f"The file could not be read as a table: {e}") from e
     df = df.fillna("").apply(lambda c: c.str.strip())  # a short line leaves cells without text
     df.columns = [str(c).strip() for c in df.columns]
+    if df.columns.duplicated().any():
+        name = df.columns[df.columns.duplicated()][0]
+        raise OwnDataError(f"Two columns are called “{name}”. Give each column its own name.")
     df = df[(df != "").any(axis=1)].reset_index(drop=True)
     df.attrs["separator"] = separator
     # A semicolon file usually comes from a country that writes 12,5 for 12.5.
