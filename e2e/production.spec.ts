@@ -125,6 +125,46 @@ test.describe("while the results are still on their way", () => {
     await expect(page.getByText("Contact 3,440 of 5,634 customers.")).toBeVisible();
   });
 
+  test("a link with other inputs THROWAWAY old wording", async ({ page }) => {
+    await page.route("**/assets/*.css", async (r) => { await new Promise((done) => setTimeout(done, 500)); await r.continue(); });
+    await page.goto("/decide?success=50", { waitUntil: "commit" });
+    await expect(page.getByText("Contact 2,918 of 5,634 customers.")).toBeAttached({ timeout: 2500 });
+    // Asked once each time: an assertion that retries would wait until the app has taken over.
+    let looks = 0;
+    while ((await page.locator("html").getAttribute("data-results")) === null) {
+      expect(await page.getByText("Contact 2,918 of 5,634 customers.").isVisible()).toBe(false);
+      looks++;
+    }
+    expect(looks).toBeGreaterThan(5);
+    await expect(page.getByText("Contact 3,440 of 5,634 customers.")).toBeVisible();
+  });
+
+  test("THROWAWAY new wording, real flash", async ({ page }) => {
+    // The text can arrive before the stylesheet. Nothing is painted until then, so what counts is
+    // text that is there once the browser has painted. The stylesheet is late here on purpose.
+    await page.route("**/assets/*.css", async (r) => {
+      await new Promise((done) => setTimeout(done, 500));
+      const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replaceAll("[data-waiting]", "[data-nothing]") });
+    });
+    await page.goto("/decide?success=50", { waitUntil: "commit" });
+    await expect(page.getByText("Contact 2,918 of 5,634 customers.")).toBeAttached({ timeout: 2500 });
+    // Asked once each time: an assertion that retries would wait until the app has taken over.
+    let looks = 0;
+    for (;;) {
+      const now = await page.evaluate(() => ({
+        taken: document.documentElement.hasAttribute("data-results"),
+        painted: performance.getEntriesByType("paint").length > 0,
+        shown: [...document.querySelectorAll("main p")].some((e) => e.textContent === "Contact 2,918 of 5,634 customers." && e.checkVisibility()),
+      }));
+      if (now.taken) break;
+      if (!now.painted) continue;
+      expect(now.shown).toBe(false);
+      looks++;
+    }
+    expect(looks).toBeGreaterThan(5);
+    await expect(page.getByText("Contact 3,440 of 5,634 customers.")).toBeVisible();
+  });
+
   test("a link with other inputs says that it is loading", async ({ page }) => {
     await page.goto("/decide?success=50", { waitUntil: "commit" });
     const note = page.getByText("Working out the answer for this link");
