@@ -233,3 +233,150 @@ def test_repeated_customers_are_counted():
     df = gym()
     twice = pd.concat([df, df.head(200)])
     assert od.prepare(read(twice), "Status", "cancelled", USED)[2]["repeated"] == 200
+
+
+# ── Current customers ────────────────────────────────────────────────────────
+@pytest.fixture(scope="module")
+def session():
+    s = od.Session()
+    s.read(gym().to_csv(index=False).encode())
+    s.check("Status", "cancelled", json.dumps(USED))
+    s.train(200, 10, 0.3)
+    return s
+
+
+def score(session, df, sep=",") -> dict:
+    return json.loads(session.score(df.to_csv(index=False, sep=sep).encode()))
+
+
+def held_out_rows() -> pd.DataFrame:
+    df = gym()
+    return train_test_split(df, test_size=TEST_SIZE, random_state=RANDOM_STATE,
+                            stratify=df["Status"] == "cancelled")[1]
+
+
+def test_a_second_file_gets_the_probabilities_of_the_checked_model(session, result):
+    rows = held_out_rows()
+    got = score(session, rows.drop(columns="Status"))
+    aside = result[2]["held_out"]
+    assert roc_auc_score(rows["Status"] == "cancelled", got["probs"]) == pytest.approx(aside["roc_auc"], abs=1e-4)
+    assert sum(p >= result[2]["threshold"] for p in got["probs"]) == aside["contacted"]
+    assert (got["rows"], got["left_already"], got["unknown"]) == (len(rows), 0, [])
+    # The order of the columns and the way of writing numbers do not matter.
+    other = rows[["Fee", "Plan", "member no", "Visits last month"]]
+    other = other.assign(Fee=other["Fee"].map(lambda v: str(v).replace(".", ",")))
+    assert score(session, other, ";")["probs"] == got["probs"]
+
+
+def test_customers_who_already_left_are_not_on_the_list(session):
+    rows = held_out_rows()
+    got = score(session, rows)
+    assert got["left_already"] == (rows["Status"] == "cancelled").sum() > 0
+    assert len(got["probs"]) == (rows["Status"] == "active").sum()
+    with pytest.raises(od.OwnDataError, match="no current customers"):
+        score(session, rows[rows["Status"] == "cancelled"])
+    with pytest.raises(od.OwnDataError, match="no current customers"):
+        score(session, rows.head(0))
+
+
+def test_every_missing_column_is_named(session):
+    with pytest.raises(od.OwnDataError, match="no column “Visits last month”, “Fee”"):
+        score(session, gym().drop(columns=["Visits last month", "Fee"]))
+
+
+def test_cells_the_model_does_not_know_are_reported(session):
+    rows = gym(20, seed=5).drop(columns="Status")
+    rows["Visits last month"], rows["Fee"], rows["Plan"] = 5, 35, "basic"
+    rows = rows.astype(object)
+    rows.loc[0, "Plan"], rows.loc[1:3, "Plan"] = "", "gold"
+    rows.loc[0:1, "Fee"], rows.loc[2, "Fee"] = "free", ""
+    rows.loc[4:5, "Fee"] = [3500, -3500]
+    got = score(session, rows)
+    assert got["unknown"] == [
+        {"name": "Plan", "new": 3, "empty": 1, "outside": 0, "examples": ["gold"]},
+        {"name": "Fee", "new": 2, "empty": 1, "outside": 2, "examples": ["free"]},
+    ]
+    assert len(got["probs"]) == 20  # one word did not turn the column of numbers into text
+
+
+def test_known_means_known_to_the_model_not_seen_in_the_first_file():
+    """A value that only customers in the check had was never learned from."""
+    df = gym().astype(object)
+    df.loc[held_out_rows().index[0], "Plan"] = "gold"
+    df.loc[held_out_rows().index[1], "Plan"] = ""
+    s = od.Session()
+    s.read(df.to_csv(index=False).encode())
+    s.check("Status", "cancelled", json.dumps(["Plan"]))
+    s.train(200, 10, 0.3)
+    [plan] = score(s, df.assign(Status="active"))["unknown"]
+    assert (plan["new"], plan["empty"], plan["examples"]) == (1, 1, ["gold"])
+
+
+def test_gaps_like_those_in_training_are_not_reported_and_numbers_alone_are_enough():
+    df = gym().astype(object)
+    df.loc[::10, "Fee"] = ""
+    s = od.Session()
+    s.read(df.to_csv(index=False).encode())
+    s.check("Status", "cancelled", json.dumps(["Fee", "Visits last month"]))
+    s.train(200, 10, 0.3)
+    assert score(s, df.head(50))["unknown"] == []
+
+
+def test_the_list_holds_the_right_customers_most_likely_first(session):
+    rows = held_out_rows().drop(columns="Status")
+    probs = dict(zip(rows["member no"].astype(str), score(session, rows)["probs"]))
+    out = od.read_file(json.loads(session.contacts(0.4)).encode())
+    assert list(out.columns) == ["Churn probability", *rows.columns]
+    assert set(out["member no"]) == {m for m, p in probs.items() if p >= 0.4}
+    assert 0 < len(out) < len(rows)
+    assert [f"{probs[m]:.4f}" for m in out["member no"]] == list(out["Churn probability"])
+    assert list(out["Churn probability"]) == sorted(out["Churn probability"], reverse=True)
+    assert json.loads(session.contacts(1.0)).splitlines()[1:] == []
+
+
+def test_formulas_are_made_harmless_and_everything_else_is_kept(session):
+    cells = ['=HYPERLINK("http://x","y")', "+1+cmd|' /C calc'!A0", "-2+3", "@SUM(A1)", "＝1+1", "\t=1+1",
+             "-5", "+31612345678", "-12,50", "a=b", 'say "hi"; bye', "two\nlines", "Ünal", "-", "+31 6 123"]
+    rows = gym(len(cells)).drop(columns="Status").rename(columns={"Note": "=1+1"})
+    rows["=1+1"] = cells
+    rows["Churn probability"] = "theirs"
+    rows["Fee"] = "12,5"
+    score(session, rows, ";")
+    text = json.loads(session.contacts(0.0))
+    assert text.startswith("\ufeffChurn probability (new);member no;")
+    out = od.read_file(text.encode())
+    assert out.attrs["decimal_comma"] and out["Churn probability (new)"].str.contains(",").all()
+    out = out.set_index(out["member no"].astype(int)).loc[rows["member no"]]
+    want = ["'" + c.strip() for c in cells[:6]] + cells[6:13] + ["'-", "'+31 6 123"]
+    assert list(out["'=1+1"]) == want
+
+
+@pytest.mark.parametrize("cell, want", [
+    ("a;=1+1", "a;'=1+1"), ("a,=1+1", "a,'=1+1"), ("a\t@x", "a\t'@x"), ("a|-2+3", "a|'-2+3"), ("a\n=1", "a\n'=1"),
+    ('a; "=1+1"', "a; \"'=1+1\""), ("=1;=2", "'=1;'=2"), ("-1,=2", "'-1,'=2"), ("a;-5;+3,2", "a;-5;+3,2"),
+    ("-2 +cmd|x", "'-2 +cmd|x"), ("'=1", "'=1"), ("x=1; y-2", "x=1; y-2"), ("me@example.com", "me@example.com"),
+])
+def test_a_formula_is_also_harmless_where_another_spreadsheet_would_split(cell, want):
+    assert od._harmless(cell) == want
+
+
+def test_the_list_needs_a_model_and_a_file():
+    s = od.Session()
+    content = gym().to_csv(index=False).encode()
+    s.read(content)
+    s.check("Status", "cancelled", json.dumps(USED))
+    with pytest.raises(od.OwnDataError, match="Train the model first"):
+        s.score(content)
+    s.train(200, 10, 0.3)
+    with pytest.raises(od.OwnDataError, match="current customers first"):
+        s.contacts(0.5)
+    s.score(content)
+    # Another file that is refused must not leave the list of the one before.
+    with pytest.raises(od.OwnDataError):
+        s.score(b"a,b\n1,2\n")
+    with pytest.raises(od.OwnDataError, match="current customers first"):
+        s.contacts(0.5)
+    s.score(content)
+    s.check("Status", "cancelled", json.dumps(["Plan"]))
+    with pytest.raises(od.OwnDataError, match="Train the model first"):
+        s.score(content)

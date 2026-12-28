@@ -157,6 +157,12 @@ Resolved: CORS wildcard, hardcoded demo path, `mockData.ts`, pandas warnings, tr
 
 ## 9. Session log (5-line handoff per session; newest first)
 
+**2026-12-28 — model: `claude-opus-5-6` (Claude Code). The contact list (Stage 2, PR 4); the Stage 2 plan is built.**
+- Did: `score` and `contact_list` in `own_data.py`, two worker tasks, `src/components/ContactList.tsx`, privacy text. `Field` is now a shared component. Decisions in DEC-031.
+- Left: "Your data" on an iPhone (the maintainer asked to be reminded), a file near 5 MB on a phone, a résumé file.
+- Watch out: only the worker holds the trained model. `OwnDataFile.score` must never start a new worker, and "Stop" while scoring must not end this one.
+- Watch out: "known" values come from the model's training customers (80% of the first file), not from the whole file.
+
 **2026-12-27 (late night) — model: `claude-opus-5-6` (Claude Code). "Your data" is public (Stage 2, PR 3).**
 - Did: the result section (`src/components/OwnResult.tsx`), the menu entry, the privacy text, printing. New amounts need no new training. The worker reads the file, not the page. `UnitChart` and `Sweep` are now shared components. Decisions in DEC-030.
 - Left: PR 4 (contact list), an iPhone test, a résumé file.

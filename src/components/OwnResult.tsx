@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import { Answer, RangeNote } from "@/components/Answer";
 import { BarList, Figure } from "@/components/Figure";
@@ -33,7 +33,13 @@ function cautions({ point, range, everybody }: Outcome, maxGap: number): string[
   return out;
 }
 
-export function OwnResultView({ result, basis, economics }: { result: OwnResult; basis: Basis; economics: Economics }) {
+export function OwnResultView({ result, basis, economics, contacts }: {
+  result: OwnResult;
+  basis: Basis;
+  economics: Economics;
+  /** The part for current customers. `line` is null when offers do not pay. */
+  contacts: (line: number | null) => ReactNode;
+}) {
   const { validation, reliability, held_out: aside, drivers, models } = result;
   const { value, offerCost, saveRate } = economics;
   // The model does not depend on the amounts, so new amounts need no new training. The range
@@ -69,6 +75,8 @@ export function OwnResultView({ result, basis, economics }: { result: OwnResult;
         </div>
       </Section>
 
+      {contacts(outcome.point && outcome.point.profit > 0 ? outcome.point.threshold : null)}
+
       <Section title="Before you use it">
         <ul className="max-w-prose list-disc space-y-3 pl-5">
           <li>The profit assumes that {percent(saveRate, 0)} of offers work. Your file cannot show whether that is true.</li>
@@ -76,7 +84,7 @@ export function OwnResultView({ result, basis, economics }: { result: OwnResult;
             The columns must describe customers as they were before they left. This page can warn about a suspicious
             column; it cannot prove that all are right.
           </li>
-          <li>The model is not saved. Next month's customers need the training to run again.</li>
+          <li>The model is not saved. It is gone when you close this page, and next month's list needs the training to run again.</li>
         </ul>
       </Section>
 

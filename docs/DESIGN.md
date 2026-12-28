@@ -35,6 +35,9 @@ Usable from 320 px. The menu folds behind a button below 1024 px; the theme butt
 | "Your data" on an iPhone or iPad | That it needs a computer, before anything is downloaded |
 | "Your data" at work | What is being done now, and a "Stop" button |
 | "Your data", a choice changed | The result of the old choices is withdrawn; new amounts are worked out at once |
+| "Your data", a file of current customers | Its own progress, "Stop" and errors, next to its file button; "Stop" keeps the trained model |
+| "Your data", cells the model does not know | Per column: how many customers and an example, above the download button |
+| "Your data", offers do not pay | That there is no list to make, instead of a file button |
 
 ## Addresses
 

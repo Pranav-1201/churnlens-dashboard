@@ -11,6 +11,9 @@ import { deviceProblem, likelyLeft, likelyTarget, maxMegabytes, sizeProblem, typ
 import { stubLayout } from "@/test/results";
 import YourData from "./YourData";
 
+const saveFile = vi.hoisted(() => vi.fn());
+vi.mock("@/services/exportUtils", () => ({ saveFile }));
+
 const column = (name: string, over: Partial<Column> = {}): Column => ({
   name, kind: "text", distinct: 3, missing: 0, examples: ["a", "b"], leave_out: null, ...over,
 });
@@ -40,6 +43,10 @@ const RESULT = {
   validation: VALIDATION,
 };
 
+/** Five customers, three of them from the line at 17%, one exactly on it. */
+const SCORED = { rows: 7, left_already: 2, unknown: [], probs: [0.9, 0.17, 0.1699, 0.3, 0.01] };
+const LIST = new Blob(["list"]);
+
 type Message = { id: number; task: string; content?: unknown; columns?: string[] } & Record<string, unknown>;
 type Reply = { answer: unknown } | { refused: string } | { failed: string } | null;
 let workers: FakeWorker[] = [];
@@ -52,7 +59,8 @@ class FakeWorker {
   constructor(public address: string) { workers.push(this); }
   postMessage(m: Message) {
     this.asked.push(m);
-    this.onmessage?.({ data: { id: m.id, step: m.task === "train" ? "Decision Tree" : "Downloading Python" } });
+    const step = { read: "Downloading Python", train: "Decision Tree" }[m.task];
+    if (step) this.onmessage?.({ data: { id: m.id, step } });
     const reply = replies[m.task](m);
     if (reply) queueMicrotask(() => this.onmessage?.({ data: { id: m.id, ...reply } }));
   }
@@ -85,7 +93,10 @@ beforeEach(() => {
     values: () => ({ answer: [{ value: "active", count: 600 }, { value: "cancelled", count: 200 }, { value: "paused", count: 90 }] }),
     check: () => ({ answer: REPORT }),
     train: () => ({ answer: RESULT }),
+    score: () => ({ answer: SCORED }),
+    contacts: () => ({ answer: LIST }),
   };
+  saveFile.mockClear();
   vi.stubGlobal("Worker", FakeWorker);
   vi.stubGlobal("fetch", vi.fn());
 });
@@ -328,7 +339,9 @@ describe("the result", () => {
     await trained();
     const basis = screen.getByRole("heading", { name: "What this is based on" }).closest("section")!.textContent!;
     for (const part of ["members.csv", "“cancelled” in “Status”", "200", "30.0%", "890 of 900 rows", "visits; cancel date"]) expect(basis).toContain(part);
-    expect(screen.getByLabelText(/CSV file/).closest(".print\\:hidden")).toBeTruthy();
+    const files = screen.getAllByLabelText(/CSV file/);
+    expect(files).toHaveLength(2);
+    for (const input of files) expect(input.closest(".print\\:hidden")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Result" }).closest(".print\\:hidden")).toBeNull();
   });
 
@@ -371,6 +384,117 @@ describe("the result", () => {
     expect(text()).not.toMatch(/Do not act on it|do not need a model|includes a loss|off by up to/);
     type(/Cost of one/, "61");
     expect(text()).toContain("Contact nobody.An offer costs 61 and is expected to bring back at most 60");
+  });
+});
+
+describe("the contact list", () => {
+  const chooseCurrent = (f = file("now.csv")) => fireEvent.change(screen.getByLabelText("A CSV file of current customers"), { target: { files: [f] } });
+
+  it("counts the customers from the line up, and downloads them for the same line", async () => {
+    await trained();
+    const f = file("now.csv");
+    chooseCurrent(f);
+    await screen.findByText("Contact 3 of 5 current customers.");
+    expect(asked("score")[0].content).toBe(f);
+    expect(text()).toContain("now.csv: everyone with a churn probability of 17% or more. 2 customers in the file already left and are not counted.");
+    press("Download the list");
+    await waitFor(() => expect(saveFile).toHaveBeenCalledWith(LIST, "contact-list.csv"));
+    expect(asked("contacts")[0].threshold).toBe(0.17);
+    expect(text()).toContain("Contact 3 of 5");
+  });
+
+  it("follows new amounts without a new file, also after a moment without an amount", async () => {
+    await trained();
+    chooseCurrent();
+    await screen.findByText(/Contact 3 of 5/);
+    type(/Cost of one/, "");
+    type(/Cost of one/, "15");
+    expect(text()).toContain("Contact 2 of 5 current customers.");
+    press("Download the list");
+    await waitFor(() => expect(asked("contacts")[0]?.threshold).toBe(0.25));
+    expect(asked("score")).toHaveLength(1);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Download the list" })).toBeEnabled());
+    type(/Cost of one/, "59");
+    expect(text()).toContain("so there is no list to make");
+    expect(screen.queryByRole("button", { name: "Download the list" })).toBeNull();
+  });
+
+  it("offers no download when nobody reaches the line", async () => {
+    replies.score = () => ({ answer: { ...SCORED, probs: [0.1, 0.16] } });
+    await trained();
+    chooseCurrent();
+    await screen.findByText("Contact none of your current customers.");
+    expect(screen.queryByRole("button", { name: "Download the list" })).toBeNull();
+  });
+
+  it("is not offered when the choice loses money on past customers", async () => {
+    await trained({ ...RESULT, validation: { ...VALIDATION, y_true: VALIDATION.y_true.map((_, i) => (i < 10 ? 1 : 0)) } });
+    expect(text()).toContain("so there is no list to make");
+    expect(screen.queryByLabelText("A CSV file of current customers")).toBeNull();
+  });
+
+  it("names the cells the model does not know", async () => {
+    replies.score = () => ({ answer: { ...SCORED, unknown: [
+      { name: "Plan", new: 1, empty: 0, outside: 0, examples: ["gold"] },
+      { name: "Fee", new: 0, empty: 4, outside: 2, examples: [] },
+    ] } });
+    await trained();
+    chooseCurrent();
+    await screen.findByText(/Some cells are new to the model/);
+    expect(text()).toContain("Plan: 1 customer with a value the model has not learned, such as “gold”.");
+    expect(text()).toContain("Fee: 4 customers with an empty cell, which the model has not seen in this column; 2 customers with a number lower or higher than any the model has seen.");
+  });
+
+  it("shows a refusal in the engine's words, and another file can follow", async () => {
+    replies.score = () => ({ refused: "This file has no column “visits”." });
+    await trained();
+    chooseCurrent();
+    expect((await screen.findByRole("alert")).textContent).toBe("This file has no column “visits”.");
+    replies.score = () => ({ answer: SCORED });
+    chooseCurrent();
+    await screen.findByText(/Contact 3 of 5/);
+    expect(screen.queryByRole("alert")).toBeNull();
+    chooseCurrent(file("big.csv", 20_000_001));
+    expect(screen.getByRole("alert").textContent).toMatch(/at most 20 MB/);
+    expect(text()).not.toContain("Contact 3 of 5");
+    expect(asked("score")).toHaveLength(2);
+  });
+
+  it("can be stopped without losing the model, and a late answer is ignored", async () => {
+    replies.score = () => null;
+    await trained();
+    chooseCurrent();
+    await screen.findByText("Working out the probabilities.");
+    press("Stop");
+    expect(workers[0].terminate).not.toHaveBeenCalled();
+    const { id } = asked("score")[0];
+    await act(async () => workers[0].onmessage?.({ data: { id, answer: SCORED } }));
+    await settle();
+    expect(text()).not.toContain("Contact 3 of 5");
+    replies.score = () => ({ answer: SCORED });
+    chooseCurrent();
+    await screen.findByText(/Contact 3 of 5/);
+    expect(workers).toHaveLength(1);
+  });
+
+  it("asks for a new training when the worker is gone, and starts none without a model", async () => {
+    await trained();
+    await act(async () => workers[0].onerror?.({ message: "out of memory" }));
+    chooseCurrent();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Press “Train the model” again/);
+    expect(workers).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  });
+
+  it("goes away with the result it belongs to", async () => {
+    await trained();
+    chooseCurrent();
+    await screen.findByText(/Contact 3 of 5/);
+    fireEvent.click(screen.getByRole("checkbox", { name: "visits" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "visits" }));
+    press("Train the model");
+    await screen.findByRole("heading", { name: "Who to contact now" });
+    expect(text()).not.toContain("Contact 3 of 5");
   });
 });
 

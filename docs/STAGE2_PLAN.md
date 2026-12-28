@@ -1,6 +1,6 @@
 # Stage 2 plan: bring your own data
 
-Status: **approved by the maintainer on 2026-12-27**, with all four decisions as recommended (DEC-028). PR 0, the phone check, passed. PR 1, the engine, is merged. PR 2, choosing a file, is merged. PR 3 puts the results and the menu entry in place (DEC-030). PR 4, the contact list, is left. (Model: `claude-opus-5-6`.)
+Status: **approved by the maintainer on 2026-12-27**, with all four decisions as recommended (DEC-028). PR 0, the phone check, passed. PR 1, the engine, is merged. PR 2, choosing a file, is merged. PR 3, the results and the menu entry, is merged (DEC-030). PR 4 adds the contact list (DEC-031) and completes the plan; an iPhone test is still open. (Model: `claude-opus-5-6`.)
 
 ## What a visitor gets
 
@@ -84,6 +84,8 @@ So 500 customers are enough for the decision, on this one file. The single held-
 | 1 MB | 7,043 | 0.6 s | 4 s | 196 MB |
 | 5 MB | 35,215 | 2.5 s | 13 s | 282 MB |
 | 19 MB | 140,860 | 9 s | 65 s | 406 MB |
+
+A second file of the same size, scored and written out as a list, needed no more memory than the training: 282 MB with two files of 5 MB, in 1.4 s (PR 4, 2026-12-28).
 
 20 MB works on a computer. Phones may use up to 5 MB: that needs 282 MB of memory where the phone check needed 196, a cautious step that no phone has shown yet.
 

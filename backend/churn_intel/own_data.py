@@ -12,12 +12,15 @@ functions as in pipeline.py.
     prepare       checked table, 0/1 labels, and a report of the rows left out
     suspicious    columns that give the answer away
     analyse       everything the result page shows
+    score         current customers from a second file, and the cells the model does not know
+    contact_list  who to contact, as a CSV file
     Session       the same steps for one file, JSON in and out, as the web worker calls them
 """
 
 import csv
 import io
 import json
+import re
 import warnings
 
 import numpy as np
@@ -85,6 +88,7 @@ def read_file(content: bytes) -> pd.DataFrame:
         name = df.columns[df.columns.duplicated()][0]
         raise OwnDataError(f"Two columns are called “{name}”. Give each column its own name.")
     df = df[(df != "").any(axis=1)].reset_index(drop=True)
+    df.attrs["separator"] = separator
     # A semicolon file usually comes from a country that writes 12,5 for 12.5.
     df.attrs["decimal_comma"] = separator == ";"
     return df
@@ -100,6 +104,16 @@ def _numbers(col: pd.Series, decimal_comma: bool) -> pd.Series:
         col = col.str.replace(",", ".", regex=False)
     out = pd.to_numeric(col.where(_has_value(col)), errors="coerce").astype(float)
     return out.where(np.isfinite(out))
+
+
+def _typed(df: pd.DataFrame, kinds: dict[str, str]) -> pd.DataFrame:
+    """The columns in `kinds`, in that order, as the model takes them."""
+    comma = df.attrs.get("decimal_comma", False)
+    return pd.DataFrame({
+        c: _numbers(df[c], comma) if kind == "number"
+        else df[c].where(_has_value(df[c]), MISSING).astype(object)
+        for c, kind in kinds.items()
+    })
 
 
 # ── Columns ──────────────────────────────────────────────────────────────────
@@ -167,14 +181,8 @@ def prepare(df: pd.DataFrame, target: str, left: str, columns: list[str]):
     if stayers < MIN_PER_CLASS:
         raise OwnDataError(f"{stayers:,} customers stayed. At least {MIN_PER_CLASS} are needed.")
 
-    comma = df.attrs.get("decimal_comma", False)
     kinds = {c["name"]: c["kind"] for c in describe(df[list(columns)])}
-    X = pd.DataFrame({
-        c: _numbers(used[c], comma) if kinds[c] == "number"
-        else used[c].where(_has_value(used[c]), MISSING).astype(object)
-        for c in columns
-    })
-    return X, y, {
+    return _typed(used, kinds), y, {
         "rows": len(df),
         "used": len(y),
         # The same customer twice could be in training and in the check, which flatters the model.
@@ -274,6 +282,11 @@ def _drivers(model: Pipeline, X_train: pd.DataFrame):
 def analyse(X: pd.DataFrame, y: np.ndarray, value: float, offer_cost: float, save_rate: float,
             progress=lambda step: None) -> dict:
     """Train, choose, calibrate and decide. The rules are those of pipeline.run_pipeline."""
+    return _train(X, y, value, offer_cost, save_rate, progress)[0]
+
+
+def _train(X, y, value, offer_cost, save_rate, progress) -> tuple[dict, dict]:
+    """The result, and what `score` needs to use the same model on other customers."""
     threshold = locked_threshold(value, offer_cost, save_rate)  # also checks the three amounts
     line = break_even_threshold(value, offer_cost, save_rate)
     X_train, X_test, y_train, y_test = train_test_split(
@@ -305,7 +318,8 @@ def analyse(X: pd.DataFrame, y: np.ndarray, value: float, offer_cost: float, sav
         model = builders[best]().fit(X_train, y_train)
 
     raw, probs = validated[best]["raw"], validated[best]["probs"]
-    held_out = apply_logistic(model.predict_proba(X_test)[:, 1], logistic_params(raw, y_train))
+    calibration = logistic_params(raw, y_train)
+    held_out = apply_logistic(model.predict_proba(X_test)[:, 1], calibration)
     progress("Decision")
 
     def at_threshold(labels, p):
@@ -330,17 +344,95 @@ def analyse(X: pd.DataFrame, y: np.ndarray, value: float, offer_cost: float, sav
         "drivers": _drivers(model, X_train),
         # The page recomputes every curve from these when the visitor changes an amount.
         "validation": {"y_true": [int(v) for v in y_train], "probs": [float(p) for p in probs]},
+    }, {"model": model, "calibration": calibration, "X_train": X_train}
+
+
+# ── Current customers ────────────────────────────────────────────────────────
+def score(trained: dict, df: pd.DataFrame, target: str, left: str):
+    """(customers, probabilities, report) for a second file, with the model as it was trained.
+
+    The model decides what a column is and which values it knows, not the second file: one
+    odd cell must not turn a column of numbers into text.
+    """
+    X_train = trained["X_train"]
+    missing = [c for c in X_train.columns if c not in df.columns]
+    if missing:
+        raise OwnDataError("This file has no column " + ", ".join(f"“{c}”" for c in missing)
+                           + ". It needs every column the model uses, with the same names.")
+    # An export often still holds those who left. They cannot be kept any more.
+    gone = df[target] == left if target in df.columns else pd.Series(False, index=df.index)
+    customers = df[~gone].reset_index(drop=True)
+    if customers.empty:
+        raise OwnDataError("This file holds no current customers.")
+    X = _typed(customers, {c: "number" if pd.api.types.is_numeric_dtype(X_train[c]) else "text"
+                           for c in X_train.columns})
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # unknown values: reported below
+        raw = trained["model"].predict_proba(X)[:, 1]
+    return customers, apply_logistic(raw, trained["calibration"]), {
+        "rows": len(df),
+        "left_already": int(gone.sum()),
+        "unknown": [u for c in X.columns if (u := _unknown(customers[c], X[c], X_train[c]))],
     }
+
+
+def _unknown(cells: pd.Series, col: pd.Series, known: pd.Series) -> dict | None:
+    """What the training customers did not have in this column, or None."""
+    filled = _has_value(cells)
+    outside = 0
+    if pd.api.types.is_numeric_dtype(known):
+        new = filled & col.isna()
+        gaps_known = bool(known.isna().any())
+        outside = int(((col < known.min()) | (col > known.max())).sum())
+    else:
+        new = filled & ~col.isin(known.unique())
+        gaps_known = MISSING in known.unique()
+    empty = 0 if gaps_known else int((~filled).sum())
+    if not (new.any() or empty or outside):
+        return None
+    return {"name": cells.name, "new": int(new.sum()), "empty": empty, "outside": outside,
+            "examples": [str(v) for v in cells[new].drop_duplicates().head(3)]}
+
+
+#: Where a spreadsheet would see a formula: at the start of a cell, and after any separator
+#: inside it, because a spreadsheet in another country may split the file there. Also with the
+#: wide signs of Asian keyboards. A plain number may start with a sign.
+_FORMULA = re.compile(r'(^|[,;|\t\r\n])([ "]*)(?![+-][\d.,]+(?:$|[;|\t\r\n]))(?=[=+\-@＝＋－＠])')
+
+
+def _harmless(cell: str) -> str:
+    return _FORMULA.sub(r"\1\2'", cell)
+
+
+def contact_list(customers: pd.DataFrame, probs: np.ndarray, threshold: float) -> str:
+    """Everyone from `threshold` up, most likely to leave first, with all of their own columns.
+
+    Written like the file it came from, so that the same spreadsheet opens it.
+    """
+    order = np.argsort(-probs, kind="stable")
+    order = order[probs[order] >= threshold]
+    name = "Churn probability"
+    while name in customers.columns:
+        name += " (new)"
+    shown = [f"{p:.4f}" for p in probs[order]]
+    if customers.attrs.get("decimal_comma", False):
+        shown = [p.replace(".", ",") for p in shown]
+    out = io.StringIO()
+    writer = csv.writer(out, delimiter=customers.attrs.get("separator", ","))
+    writer.writerow([name, *map(_harmless, customers.columns)])
+    for p, row in zip(shown, customers.iloc[order].itertuples(index=False, name=None)):
+        writer.writerow([p, *map(_harmless, row)])
+    return "\ufeff" + out.getvalue()  # the mark tells Excel that accents are UTF-8
 
 
 class Session:
     """One visitor's file, from reading to the result. Every answer is JSON text."""
 
     def __init__(self):
-        self.df = self.X = self.y = None
+        self.df = self.X = self.y = self.who = self.trained = self.current = None
 
     def read(self, content: bytes) -> str:
-        self.df = self.X = self.y = None
+        self.__init__()
         self.df = read_file(content)
         return self._answer({"rows": len(self.df), "columns": describe(self.df)})
 
@@ -349,14 +441,32 @@ class Session:
 
     def check(self, target: str, left: str, columns: str) -> str:
         """`columns` is a JSON list. A refusal leaves nothing to train on."""
-        self.X = self.y = None
+        self.X = self.y = self.trained = self.current = None
         self.X, self.y, report = prepare(self.df, target, left, json.loads(columns))
+        self.who = target, left
         return self._answer({**report, "suspicious": suspicious(self.X, self.y)})
 
     def train(self, value: float, offer_cost: float, save_rate: float, progress=lambda step: None) -> str:
         if self.X is None:
             raise OwnDataError("Choose the columns first.")
-        return self._answer(analyse(self.X, self.y, value, offer_cost, save_rate, progress))
+        self.trained = self.current = None
+        result, self.trained = _train(self.X, self.y, value, offer_cost, save_rate, progress)
+        return self._answer(result)
+
+    def score(self, content: bytes) -> str:
+        """A second file, of current customers. The first file and the model stay as they are."""
+        self.current = None
+        if self.trained is None:
+            raise OwnDataError("Train the model first.")
+        customers, probs, report = score(self.trained, read_file(content), *self.who)
+        self.current = customers, probs
+        return self._answer({**report, "probs": [float(p) for p in probs]})
+
+    def contacts(self, threshold: float) -> str:
+        """The contact list as the text of a CSV file."""
+        if self.current is None:
+            raise OwnDataError("Choose a file of current customers first.")
+        return self._answer(contact_list(*self.current, threshold))
 
     @staticmethod
     def _answer(data) -> str:

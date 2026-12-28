@@ -27,6 +27,10 @@ export default function Privacy() {
             The file, your amounts and the result are not stored and not put in the page's address. Closing or reloading
             the page removes them.
           </li>
+          <li>
+            The contact list is made the same way from your second file. It leaves the page only when you download it, and
+            it holds every column of that file. Keep it as safe as the file itself.
+          </li>
           <li>The tools for the training come from this site. Your browser may keep them, so the next visit starts faster.</li>
         </ul>
       </Section>
