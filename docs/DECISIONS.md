@@ -162,7 +162,7 @@ The file: written by the worker and handed over closed. All columns of the visit
 Known limit: current customers who were also in the first file are scored by a model that has seen them. The page shows no expected profit for the list.
 Rollback: revert the pull request's merge.
 
-**DEC-032 — Known advisories are named in the audit check, and what the final pass changed** (2026-12-28, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+**DEC-032 — Known advisories are named in the audit check, and what the final pass changed** (2026-12-28, recorded by `claude-opus-5-6`). Accepted (PR #54).
 Audit: the check was red for two advisories without a fixed version, so nobody could see a third. Both are now named in `ci.yml` with the reason, and the check fails on anything else. It is still not required for merging, because an advisory can appear on any day.
 - `lightgbm` 4.6.0, CVE-2026-92786: needs a prepared LightGBM model file. The project loads only the artifact it trained itself, which is a logistic regression.
 - `pillow` 13.0.0, CVE-2026-137940: needs a prepared picture. The package is only there because catboost can draw plots, and no code here opens a picture.

@@ -74,11 +74,12 @@ def read_file(content: bytes) -> pd.DataFrame:
         text = content.decode("cp1252", errors="replace")  # what Excel writes on Windows
     first = next(iter(text.splitlines()), "")
     try:
-        headers = {s: next(csv.reader([first], delimiter=s), []) for s in ",;\t|"}
-        separator = max(headers, key=lambda s: len(headers[s]))
-        header = [name.strip() for name in headers[separator]]
-        if len(header) < 2:
+        counts = {s: len(next(csv.reader([first], delimiter=s), [])) for s in ",;\t|"}
+        separator = max(counts, key=counts.get)
+        if counts[separator] < 2:
             raise OwnDataError("The first line must hold at least two column names.")
+        # Read again from the whole text: a quoted name may hold a line break.
+        header = [name.strip() for name in next(csv.reader(io.StringIO(text), delimiter=separator))]
         # pandas would rename the second one to "name.1" and say nothing.
         twice = [name for name in header if name and header.count(name) > 1]
         if twice:

@@ -73,7 +73,7 @@ def validate_training_frame(df: pd.DataFrame) -> None:
 
     if "Churn" in df.columns and len(df) > 0:
         seen = set(df["Churn"].astype(str).unique())
-        unexpected = sorted(seen - _ALLOWED_CHURN_VALUES)
+        unexpected = sorted(map(str, seen - _ALLOWED_CHURN_VALUES))  # an empty cell is NaN, not text
         if unexpected:
             problems.append(f"Churn has non-binary values: {unexpected[:5]}; it must be Yes or No")
 

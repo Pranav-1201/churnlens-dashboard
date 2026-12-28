@@ -124,7 +124,7 @@ def test_non_binary_churn_raises():
         validate_training_frame(df)
 
 
-@pytest.mark.parametrize("answers", [[1, 0, 0], ["yes", "no", "no"], ["Yes", "no", "No"]])
+@pytest.mark.parametrize("answers", [[1, 0, 0], ["yes", "no", "no"], ["Yes", "no", "No"], ["yes", None, "no"]])
 def test_answers_that_cleaning_would_drop_are_refused(answers):
     """clean_data knows Yes and No only, and drops every other row without a word."""
     with pytest.raises(ValueError, match="Yes or No"):

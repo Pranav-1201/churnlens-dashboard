@@ -80,6 +80,9 @@ def test_empty_cells_at_the_end_of_every_line_lose_nothing():
     df = od.read_file(b"a,b\n1,2, ,\n3,4,,\n")
     assert df.to_dict("list") == {"a": ["1", "3"], "b": ["2", "4"]}
     assert len(od.read_file(b"a,b,,\n1,2,,\n").columns) == 4  # nameless columns are not "the same name"
+    # A name may hold a line break, so the header can be longer than the first line of the file.
+    assert od.read_file(b'a,"b\nc",d\n1,2,3,\n4,5,6,\n').to_dict("list") == {
+        "a": ["1", "4"], "b\nc": ["2", "5"], "d": ["3", "6"]}
 
 
 # ── Columns ──────────────────────────────────────────────────────────────────
