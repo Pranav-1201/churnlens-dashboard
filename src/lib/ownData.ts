@@ -35,6 +35,9 @@ export type OwnResult = {
   drivers: { column: string; effect: number }[] | null;
   validation: { y_true: number[]; probs: number[] };
 };
+/** Cells of current customers that the training customers did not have in this column. */
+export type Unknown = { name: string; new: number; empty: number; outside: number; examples: string[] };
+export type Scored = { rows: number; left_already: number; unknown: Unknown[]; probs: number[] };
 
 type Task =
   | { task: "values"; target: string }
@@ -107,6 +110,16 @@ export class OwnDataFile {
   async ask<T>(task: Task): Promise<T> {
     await this.read();
     return this.send<T>(task);
+  }
+
+  /** Current customers, by the trained model. A new worker would have no model, so none is started. */
+  score(file: Blob): Promise<Scored> {
+    return this.send({ task: "score", content: file });
+  }
+
+  /** The list as a CSV file, for the file given to `score` last. */
+  contacts(threshold: number): Promise<Blob> {
+    return this.send({ task: "contacts", threshold });
   }
 
   cancel() {

@@ -153,3 +153,11 @@ Not in the address: the amounts, the choices and the result. There is no "Copy l
 Who reads the file: the worker, whose policy allows this site only. The page passes the file on unread.
 Wording: amounts have no currency symbol, columns keep the visitor's names, and headings claim nothing about the result. The page warns if the choice earns nothing, if the range includes a loss, if contacting everybody earns as much, and if the largest reliability gap is above 10%. The 10% is a judgement: samples of 500 customers had gaps of 9% to 11%.
 Rollback: revert the pull request's merge.
+
+**DEC-031 — The contact list for current customers** (2026-12-28, recorded by `claude-opus-5-6`). Proposed; accepted when its pull request is merged.
+Model: the one that was checked, with its calibration. It is not trained again on all customers, because the check would then describe another model. It lives in the worker's memory until the page is closed.
+Columns: the second file needs every column the model uses. The training decides what is a number and which values are known; "known" means known to the fitted model, not present somewhere in the first file. The page reports unknown values, new gaps and numbers outside the range of the training, per column, and still gives a probability.
+Who is on it: everyone from the same line as the decision shown, so it follows new amounts. Rows whose "who left" column says "left" are skipped and counted. If the choice earns nothing on past customers, there is no list.
+The file: written by the worker and handed over closed. All columns of the visitor's file, the most likely to leave first, in the separator of that file. A cell or column name that a spreadsheet would run as a formula gets an apostrophe in front; plain numbers with a sign do not.
+Known limit: current customers who were also in the first file are scored by a model that has seen them. The page shows no expected profit for the list.
+Rollback: revert the pull request's merge.

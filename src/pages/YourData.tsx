@@ -1,5 +1,7 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
+import { ContactList, type Current } from "@/components/ContactList";
+import { Field, FILE_INPUT } from "@/components/Field";
 import { OwnResultView, type Basis } from "@/components/OwnResult";
 import { Page, Section } from "@/components/Page";
 import { count, percent } from "@/lib/format";
@@ -21,6 +23,7 @@ import {
   type ValueCount,
 } from "@/lib/ownData";
 import { parseScenario } from "@/lib/scenario";
+import { saveFile } from "@/services/exportUtils";
 
 const REASONS: Record<NonNullable<Column["leave_out"]>, string> = {
   one_value: "Left out: the same for everybody.",
@@ -36,24 +39,6 @@ type Amounts = Record<(typeof AMOUNTS)[number][0], string>;
 type Problem = { text: string; retry?: () => void };
 
 const names = (list: string[]) => list.map((n) => `“${n}”`).join(", ");
-
-function Field({ label, hint, problem, children }: {
-  label: string;
-  hint?: ReactNode;
-  problem?: string;
-  children: (ids: { id: string; "aria-describedby"?: string; "aria-invalid"?: true }) => ReactNode;
-}) {
-  const id = useId();
-  const described = [hint && `${id}-hint`, problem && `${id}-problem`].filter(Boolean).join(" ");
-  return (
-    <div>
-      <label htmlFor={id} className="mb-2 block font-medium">{label}</label>
-      {children({ id, "aria-describedby": described || undefined, "aria-invalid": problem ? true : undefined })}
-      {problem && <p id={`${id}-problem`} className="mt-2 text-sm font-medium text-risk">{problem}</p>}
-      {hint && <p id={`${id}-hint`} className="mt-2 max-w-prose text-sm text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
 
 function ColumnChoice({ column, checked, onChange }: { column: Column; checked: boolean; onChange: () => void }) {
   const id = useId();
@@ -117,6 +102,8 @@ function Tool() {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [trained, setTrained] = useState<{ result: OwnResult; basis: Basis } | null>(null);
+  // Not inside the result, which goes away while an amount is being typed.
+  const [current, setCurrent] = useState<Current | null>(null);
   const source = useRef<OwnDataFile | null>(null);
   const jobs = useRef(0); // the number of the latest piece of work; older ones no longer count
   const training = useRef(false);
@@ -161,7 +148,40 @@ function Tool() {
     if (training.current) stop();
     setReport(null);
     setTrained(null);
+    setCurrent(null);
     setProblem(null);
+  }
+
+  /** One question about the current customers. Its answer counts only while `mine` is still shown. */
+  async function askAbout(mine: Current, job: (from: OwnDataFile) => Promise<Partial<Current>>) {
+    setCurrent(mine);
+    let end: Partial<Current>;
+    try {
+      end = await job(source.current!);
+    } catch (e) {
+      end = {
+        problem: e instanceof Refused
+          ? e.message
+          : e instanceof Cancelled
+            ? "The trained model is gone. Press “Train the model” again, then choose this file again."
+            : "This did not work. The file may need more memory than this device has. Choose the file again, or train the model again.",
+      };
+    }
+    setCurrent((now) => (now === mine ? { ...mine, busy: undefined, ...end } : now));
+  }
+
+  function chooseCurrent(chosen: File | undefined) {
+    if (!chosen) return;
+    const tooLarge = sizeProblem(chosen);
+    if (tooLarge) return setCurrent({ name: chosen.name, problem: tooLarge });
+    void askAbout({ name: chosen.name, busy: "Working out the probabilities" }, async (from) => ({ scored: await from.score(chosen) }));
+  }
+
+  function download(line: number) {
+    void askAbout({ ...current!, problem: undefined, busy: "Making the list" }, async (from) => {
+      saveFile(await from.contacts(line), "contact-list.csv");
+      return {};
+    });
   }
 
   async function chooseTarget(name: string) {
@@ -255,12 +275,13 @@ function Tool() {
             hint={`One row per customer, up to ${maxMegabytes()} MB, with at least 500 customers and 100 who left. The first use downloads about ${DOWNLOAD_MB} MB of tools, so use Wi-Fi.`}
           >
             {(ids) => (
-              <input {...ids} type="file" accept=".csv,.tsv,.txt,text/csv" className="block w-full max-w-md text-sm file:mr-4 file:min-h-11 file:rounded file:border file:border-solid file:border-input file:bg-card file:px-4 file:font-medium file:text-foreground" onChange={(e) => chooseFile(e.target.files?.[0])} />
+              <input {...ids} {...FILE_INPUT} onChange={(e) => chooseFile(e.target.files?.[0])} />
             )}
           </Field>
           <p className="mt-4 max-w-prose">
             <strong>Your file stays on this device.</strong> The model is trained inside your browser, and the part that reads
-            your file cannot connect to any other site. Nothing is stored: closing the page removes everything.
+            your file cannot connect to any other site. Nothing is stored: closing the page removes everything
+            except what you download.
           </p>
           {info && file && (
             <p className="mt-4">{file.name}: {count(info.rows)} rows and {count(info.columns.length)} columns.</p>
@@ -374,7 +395,13 @@ function Tool() {
       </div>
       {shown && (
         <div ref={answer} tabIndex={-1} className="outline-none">
-          <OwnResultView {...shown} economics={economics} />
+          <OwnResultView
+            {...shown}
+            economics={economics}
+            contacts={(line) => (
+              <ContactList line={line} columns={shown.basis.columns} current={current} onChoose={chooseCurrent} onStop={() => setCurrent(null)} onDownload={download} />
+            )}
+          />
         </div>
       )}
     </>

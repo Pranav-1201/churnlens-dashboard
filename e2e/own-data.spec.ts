@@ -36,7 +36,22 @@ const gym: Job = {
   target: "Status", left: "gestopt", columns: ["Bezoeken", "Plan", "Prijs"], value: 200, offerCost: 10, saveRate: 0.3,
 };
 
-function inPython(job: Job): Result {
+/** Current members, in a file with other columns first, a new plan, a cell that is a formula, and one who left. */
+const current = ["E-mail;Prijs;Plan;Bezoeken;Lidnr;Status", ...Array.from({ length: 60 }, (_, i) =>
+  `${i === 0 ? "=1+1" : `lid${i}@example.com`};${20 + (i % 17)},5;${i === 3 ? "goud" : ["basis", "plus", "gezin"][i % 3]};${i % 11};${i + 9000};${i === 7 ? "gestopt" : "actief"}`,
+)].join("\n");
+
+/** The contact list of normal Python, for the threshold of the training. */
+function listInPython(job: Job): string {
+  return JSON.parse(python(job, `
+s.train(j["value"], j["offerCost"], j["saveRate"])
+s.score(j["current"].encode())
+print(s.contacts(j["threshold"]))`, { current, threshold: inPython(job).threshold }));
+}
+
+const inPython = (job: Job): Result => JSON.parse(python(job, `print(s.train(j["value"], j["offerCost"], j["saveRate"]))`));
+
+function python(job: Job, last: string, more: object = {}): string {
   const code = `
 import json, sys
 sys.path.insert(0, "backend")
@@ -45,9 +60,9 @@ j = json.loads(sys.stdin.buffer.read())
 s = Session()
 s.read(j["csv"].encode())
 s.check(j["target"], j["left"], json.dumps(j["columns"]))
-print(s.train(j["value"], j["offerCost"], j["saveRate"]))`;
-  const python = process.env.E2E_PYTHON ?? "python";
-  return JSON.parse(execFileSync(python, ["-c", code], { input: JSON.stringify(job), encoding: "utf8", maxBuffer: 1e8 }));
+${last}`;
+  const program = process.env.E2E_PYTHON ?? "python";
+  return execFileSync(program, ["-c", code], { input: JSON.stringify({ ...job, ...more }), encoding: "utf8", maxBuffer: 1e8 });
 }
 
 /** Starts the worker on the page and returns a function that gives it one task. */
@@ -169,6 +184,21 @@ test("a visitor goes from a file to a decision on a small screen, with the keybo
   const cell = page.getByRole("region", { name: "Expected profit at every possible line" }).getByRole("cell").nth(3);
   expect((await cell.boundingBox())!.height).toBeLessThan(45);
 
+  // Current customers: the downloaded list is the one normal Python makes.
+  await page.getByLabel("A CSV file of current customers").setInputFiles({ name: "nu.csv", mimeType: "text/csv", buffer: Buffer.from(current) });
+  await expect(page.getByText(/Contact \d+ of 59 current customers\./)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Plan: 1 customer with a value the model has not learned, such as “goud”.")).toBeVisible();
+  await serious("listed");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download the list" }).click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toBe("contact-list.csv");
+  const list = readFileSync(await saved.path(), "utf8");
+  expect(list).toBe(listInPython(gym));
+  expect(list).toContain("lid11@example.com");
+  expect(list).toContain(";'=1+1;");
+  expect(list).not.toContain("lid7@example.com");
+
   // Nothing on the page, the footer included, speaks of the sample data.
   expect(await page.locator("body").innerText()).not.toMatch(/telecom|IBM|\$|Copy link|NaN|undefined/i);
 
@@ -180,7 +210,7 @@ test("a visitor goes from a file to a decision on a small screen, with the keybo
 
   // The file, the choices and the amounts went nowhere: not into a request, the address or storage.
   expect(requests.some((r) => r.url.endsWith("/pyodide.asm.wasm"))).toBe(true);
-  expect(requests.filter((r) => r.method !== "GET" || /[?]|leden|gestopt|opzeg/i.test(r.url))).toEqual([]);
+  expect(requests.filter((r) => r.method !== "GET" || /[?]|leden|gestopt|opzeg|nu\.csv|example\.com|goud/i.test(r.url))).toEqual([]);
   expect(requests.filter((r) => !/^(http:\/\/localhost:4173\/|data:|blob:)/.test(r.url))).toEqual([]);
   expect(page.url()).toBe("http://localhost:4173/your-data");
   expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).toBe("[{},{}]");

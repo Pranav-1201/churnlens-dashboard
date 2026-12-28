@@ -6,6 +6,8 @@
 //               { id, task: "values", target }
 //               { id, task: "check", target, left, columns }
 //               { id, task: "train", value, offerCost, saveRate }
+//               { id, task: "score", content }        a second file, of current customers
+//               { id, task: "contacts", threshold }   answers with a Blob, a CSV file
 // Messages out: { id, step }       what is being done now
 //               { id, answer }     the task's result
 //               { id, refused }    the file or a choice cannot be used, and why
@@ -43,7 +45,7 @@ session = Session()
 
 def run(task, *args):
     """[answer, ""], or ["", reason] when the visitor has to change something."""
-    if task == "read":
+    if task in ("read", "score"):
         args = [args[0].to_bytes()]
     try:
         return [getattr(session, task)(*args), ""]
@@ -58,6 +60,8 @@ const TASKS = {
   values: (m) => [m.target],
   check: (m) => [m.target, m.left, JSON.stringify(m.columns)],
   train: (m, step) => [m.value, m.offerCost, m.saveRate, step],
+  score: (m, step, content) => [new Uint8Array(content)],
+  contacts: (m) => [m.threshold],
 };
 
 async function handle(message) {
@@ -65,19 +69,22 @@ async function handle(message) {
   const step = (name) => postMessage({ id, step: name });
   try {
     // Read here and not in the page: this is the part that cannot reach another site.
-    const content = task === "read" && (await new Blob([message.content]).arrayBuffer());
+    const content = message.content && (await new Blob([message.content]).arrayBuffer());
     ready ??= start(step);
     const run = await ready;
     const result = run(task, ...TASKS[task](message, step, content));
     const [answer, refused] = result.toJs();
     result.destroy();
-    postMessage(refused ? { id, refused } : { id, answer: JSON.parse(answer) });
+    if (refused) return postMessage({ id, refused });
+    const value = JSON.parse(answer);
+    // The list leaves as a closed file, so that the page never reads the customers in it.
+    postMessage({ id, answer: task === "contacts" ? new Blob([value], { type: "text/csv" }) : value });
   } catch (e) {
     postMessage({ id, failed: String(e?.message ?? e).trim().split("\n").at(-1) });
   }
 }
 
-// One at a time, in order: "check" needs what "read" left behind.
+// One at a time, in order: "check" needs what "read" left behind, "score" what "train" did.
 self.onmessage = ({ data }) => {
   queue = queue.then(() => handle(data));
 };
