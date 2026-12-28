@@ -2,8 +2,7 @@
 main.py — the ChurnLens HTTP API.
 
 Serving:  /predict (single-customer score + SHAP), /health (readiness), /livez (liveness),
-          read-only chart endpoints backed by the last pipeline result (/metrics, /eda,
-          /shap*, /eda).
+          read-only chart endpoints backed by the last pipeline result (/metrics, /eda, /shap*).
 Training: /run-pipeline, /pipeline-status/{id}, /results/{id}, /upload — disabled when
           the deployment is read-only (see churn_intel/settings.py and DEPLOYMENT.md).
 """
@@ -22,6 +21,7 @@ import pandas as pd
 import sklearn
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -89,6 +89,17 @@ async def log_requests(request: Request, call_next):
         request.method, request.url.path, response.status_code, duration_ms,
     )
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def refuse(_: Request, e: RequestValidationError):
+    """The usual 422 without the sent value: NaN, Infinity or half a character in it cannot be
+    written as JSON, and the refusal itself then failed with a 500."""
+    return JSONResponse(
+        {"detail": [{key: problem[key] for key in ("type", "loc", "msg")} for problem in e.errors()]},
+        status_code=422,
+    )
+
 
 # Paths: DEMO_CSV_PATH comes from config.yaml, resolved relative to the config
 # file rather than hardcoded to one machine's drive layout.
@@ -368,7 +379,7 @@ def eda():
 
 
 # ──────────────────────────────────────────────
-# UPLOAD (from old file — useful for validation)
+# UPLOAD (counts the rows and columns of a file; stores nothing)
 # ──────────────────────────────────────────────
 @app.post("/upload", dependencies=[Depends(require_writable), Depends(require_api_key)])
 async def upload_dataset(file: UploadFile = File(...)):
@@ -390,7 +401,7 @@ async def upload_dataset(file: UploadFile = File(...)):
 
 
 # ──────────────────────────────────────────────
-# PREDICT (UNCHANGED — IMPORTANT)
+# PREDICT
 # ──────────────────────────────────────────────
 @app.post("/predict", response_model=PredictionResponse)
 def predict(request: CustomerInput):

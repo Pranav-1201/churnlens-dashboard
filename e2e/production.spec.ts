@@ -237,6 +237,11 @@ test.describe("for a visitor whose system is dark", () => {
     await open(page, "/about");
     await expect(page.locator("html")).toHaveClass(/dark/);
     await page.screenshot({ path: "test-results/pages/about-dark.png", fullPage: true });
+    // Paper is white in both themes, so the text on it has to be dark.
+    await page.emulateMedia({ media: "print", colorScheme: "dark" });
+    const [red] = (await page.locator("body").evaluate((e) => getComputedStyle(e).color)).match(/\d+/g)!;
+    expect(Number(red)).toBeLessThan(60);
+    await page.emulateMedia({ media: null, colorScheme: "dark" });
     await open(page, "/decide");
     await page.screenshot({ path: "test-results/pages/decide-dark.png", fullPage: true });
     await page.getByRole("button", { name: "Light theme" }).click();

@@ -66,10 +66,20 @@ def test_a_comma_in_a_comma_file_is_not_a_decimal_comma():
     (b"just one column\n1\n", "two column names"),
     (b"a,b\n1,2\n1,2,3,\"4\n", "could not be read"),
     (b" a,a \n1,2\n", "Two columns are called"),
-], ids=["large", "spreadsheet", "empty", "one-column", "broken", "same-name"])
+    (b"a,b,a\n1,2,3\n", "Two columns are called"),
+    (b"fee,plan\n12,50,x\n13,75,y\n", "more cells than the first line has names"),
+    (b"a" * 200_000 + b",b\n1,2\n", "could not be read"),
+], ids=["large", "spreadsheet", "empty", "one-column", "broken", "same-name", "exactly-the-same-name",
+        "decimal-commas-in-a-comma-file", "endless-name"])
 def test_unreadable_files_are_refused_with_the_reason(content, words):
     with pytest.raises(od.OwnDataError, match=words):
         od.read_file(content)
+
+
+def test_empty_cells_at_the_end_of_every_line_lose_nothing():
+    df = od.read_file(b"a,b\n1,2, ,\n3,4,,\n")
+    assert df.to_dict("list") == {"a": ["1", "3"], "b": ["2", "4"]}
+    assert len(od.read_file(b"a,b,,\n1,2,,\n").columns) == 4  # nameless columns are not "the same name"
 
 
 # ── Columns ──────────────────────────────────────────────────────────────────

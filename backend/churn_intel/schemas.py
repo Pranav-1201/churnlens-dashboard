@@ -44,13 +44,14 @@ class CustomerInput(BaseModel):
         "Bank transfer (automatic)",
         "Credit card (automatic)",
     ] = "Electronic check"
-    MonthlyCharges: float = Field(default=70.0, ge=0)
-    TotalCharges: float = Field(default=150.0, ge=0)
+    # The upper limit also refuses Infinity. src/lib/customer.ts names the same limit.
+    MonthlyCharges: float = Field(default=70.0, ge=0, le=100_000)
+    TotalCharges: float = Field(default=150.0, ge=0, le=100_000)
 
 
 # ── CSV-load validation ───────────────────────────────────────────────────────
 REQUIRED_CSV_COLUMNS = ("tenure", "MonthlyCharges", "TotalCharges", "Churn")
-_ALLOWED_CHURN_VALUES = {"yes", "no", "1", "0", "true", "false"}
+_ALLOWED_CHURN_VALUES = {"Yes", "No"}  # what clean_data understands; it drops every other row
 
 
 def validate_training_frame(df: pd.DataFrame) -> None:
@@ -71,10 +72,10 @@ def validate_training_frame(df: pd.DataFrame) -> None:
         problems.append("dataset is empty")
 
     if "Churn" in df.columns and len(df) > 0:
-        seen = set(df["Churn"].astype(str).str.strip().str.lower().unique())
+        seen = set(df["Churn"].astype(str).unique())
         unexpected = sorted(seen - _ALLOWED_CHURN_VALUES)
         if unexpected:
-            problems.append(f"Churn has non-binary values: {unexpected}")
+            problems.append(f"Churn has non-binary values: {unexpected[:5]}; it must be Yes or No")
 
     for col in ("tenure", "MonthlyCharges", "TotalCharges"):
         if col in df.columns and len(df) > 0:

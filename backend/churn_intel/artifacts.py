@@ -49,9 +49,9 @@ def load_artifact():
             "Regenerate it with: python backend/train.py"
         )
 
-    _cache["pipeline"] = artifact["pipeline"]
     _cache["threshold"] = float(artifact["threshold"])
     _cache["metadata"] = artifact.get("metadata", {})
+    _cache["pipeline"] = artifact["pipeline"]  # last: other threads take it as "all is there"
 
     meta = _cache["metadata"]
     logger.info("Loaded %s from %s (threshold=%s, trained_at=%s, commit=%s)",

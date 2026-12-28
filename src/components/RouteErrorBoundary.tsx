@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
+import { PageFileError } from "../lib/pages";
+
 interface Props {
   children: ReactNode;
   /** Changes when the visitor moves to another route; a new key clears a caught error. */
@@ -32,7 +34,8 @@ export class RouteErrorBoundary extends Component<Props, State> {
     }
   }
 
-  private retry = () => this.setState({ error: null });
+  // The visitor's inputs are in the address, so loading again keeps them.
+  private retry = () => (this.state.error instanceof PageFileError ? location.reload() : this.setState({ error: null }));
 
   render() {
     if (!this.state.error) return this.props.children;
