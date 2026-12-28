@@ -41,12 +41,12 @@ const current = ["E-mail;Prijs;Plan;Bezoeken;Lidnr;Status", ...Array.from({ leng
   `${i === 0 ? "=1+1" : `lid${i}@example.com`};${20 + (i % 17)},5;${i === 3 ? "goud" : ["basis", "plus", "gezin"][i % 3]};${i % 11};${i + 9000};${i === 7 ? "gestopt" : "actief"}`,
 )].join("\n");
 
-/** The contact list of normal Python, for the threshold of the training. */
-function listInPython(job: Job): string {
+/** The contact list of normal Python. */
+function listInPython(job: Job, threshold: number): string {
   return JSON.parse(python(job, `
 s.train(j["value"], j["offerCost"], j["saveRate"])
 s.score(j["current"].encode())
-print(s.contacts(j["threshold"]))`, { current, threshold: inPython(job).threshold }));
+print(s.contacts(j["threshold"]))`, { current, threshold }));
 }
 
 const inPython = (job: Job): Result => JSON.parse(python(job, `print(s.train(j["value"], j["offerCost"], j["saveRate"]))`));
@@ -174,7 +174,7 @@ test("a visitor goes from a file to a decision on a small screen, with the keybo
   await serious("warned");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  const { decision } = inPython(gym);
+  const { decision, threshold } = inPython(gym);
   await expect(page.getByText(`Contact ${decision.contacted} of 944 customers.`)).toBeVisible({ timeout: 60_000 });
   await serious("done");
 
@@ -194,7 +194,7 @@ test("a visitor goes from a file to a decision on a small screen, with the keybo
   const saved = await download;
   expect(saved.suggestedFilename()).toBe("contact-list.csv");
   const list = readFileSync(await saved.path(), "utf8");
-  expect(list).toBe(listInPython(gym));
+  expect(list).toBe(listInPython(gym, threshold));
   expect(list).toContain("lid11@example.com");
   expect(list).toContain(";'=1+1;");
   expect(list).not.toContain("lid7@example.com");

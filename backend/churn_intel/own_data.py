@@ -394,13 +394,14 @@ def _unknown(cells: pd.Series, col: pd.Series, known: pd.Series) -> dict | None:
             "examples": [str(v) for v in cells[new].drop_duplicates().head(3)]}
 
 
-#: A plain number may start with a sign. Anything else that starts like this is a formula
-#: to a spreadsheet, also with the wide signs of Asian keyboards.
-_FORMULA = re.compile(r"(?![+-][\d.,]+$)[=+\-@＝＋－＠]")
+#: Where a spreadsheet would see a formula: at the start of a cell, and after any separator
+#: inside it, because a spreadsheet in another country may split the file there. Also with the
+#: wide signs of Asian keyboards. A plain number may start with a sign.
+_FORMULA = re.compile(r'(^|[,;|\t\r\n])([ "]*)(?![+-][\d.,]+(?:$|[;|\t\r\n]))(?=[=+\-@＝＋－＠])')
 
 
 def _harmless(cell: str) -> str:
-    return f"'{cell}" if _FORMULA.match(cell) else cell
+    return _FORMULA.sub(r"\1\2'", cell)
 
 
 def contact_list(customers: pd.DataFrame, probs: np.ndarray, threshold: float) -> str:

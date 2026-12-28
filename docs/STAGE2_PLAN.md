@@ -85,6 +85,8 @@ So 500 customers are enough for the decision, on this one file. The single held-
 | 5 MB | 35,215 | 2.5 s | 13 s | 282 MB |
 | 19 MB | 140,860 | 9 s | 65 s | 406 MB |
 
+A second file of the same size, scored and written out as a list, needed no more memory than the training: 282 MB with two files of 5 MB, in 1.4 s (PR 4, 2026-12-28).
+
 20 MB works on a computer. Phones may use up to 5 MB: that needs 282 MB of memory where the phone check needed 196, a cautious step that no phone has shown yet.
 
 **Repeated customers.** In the repeated files the decision tree won with a flattering score, because copies of the same customer were in both the training and the check. The engine counts identical rows (`repeated`). The page warns about them before training, and asks for one row per customer. A file with one row per customer per month is not detected.

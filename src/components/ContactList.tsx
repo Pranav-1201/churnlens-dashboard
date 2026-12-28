@@ -42,8 +42,8 @@ export function ContactList({ line, columns, current, onChoose, onStop, onDownlo
               label="A CSV file of current customers"
               hint={`Up to ${maxMegabytes()} MB. It needs the columns the model uses, with the same names and units: ${columns.join(", ")}. Other columns, such as a name or an email address, may stay: they come back in the list.`}
             >
-              {/* Emptied after each choice, so that a corrected file of the same name can be chosen again. */}
-              {(ids) => <input {...ids} {...FILE_INPUT} onChange={(e) => { onChoose(e.target.files?.[0]); e.target.value = ""; }} />}
+              {/* Emptied before each choice, so that a corrected file of the same name can be chosen again. */}
+              {(ids) => <input {...ids} {...FILE_INPUT} onClick={(e) => { e.currentTarget.value = ""; }} onChange={(e) => onChoose(e.target.files?.[0])} />}
             </Field>
             <div role="status" className="mt-6">
               {busy && <p className="border-l-4 border-primary pl-4">{busy}.</p>}

@@ -351,6 +351,15 @@ def test_formulas_are_made_harmless_and_everything_else_is_kept(session):
     assert list(out["'=1+1"]) == want
 
 
+@pytest.mark.parametrize("cell, want", [
+    ("a;=1+1", "a;'=1+1"), ("a,=1+1", "a,'=1+1"), ("a\t@x", "a\t'@x"), ("a|-2+3", "a|'-2+3"), ("a\n=1", "a\n'=1"),
+    ('a; "=1+1"', "a; \"'=1+1\""), ("=1;=2", "'=1;'=2"), ("-1,=2", "'-1,'=2"), ("a;-5;+3,2", "a;-5;+3,2"),
+    ("-2 +cmd|x", "'-2 +cmd|x"), ("'=1", "'=1"), ("x=1; y-2", "x=1; y-2"), ("me@example.com", "me@example.com"),
+])
+def test_a_formula_is_also_harmless_where_another_spreadsheet_would_split(cell, want):
+    assert od._harmless(cell) == want
+
+
 def test_the_list_needs_a_model_and_a_file():
     s = od.Session()
     content = gym().to_csv(index=False).encode()
